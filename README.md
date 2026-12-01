@@ -120,6 +120,10 @@ Para gerar novamente após um checkpoint Git, com `rar` instalado:
 ```sh
 bash scripts/package.sh
 ```
+## Video demonstrativo do youtube
+
+
+https://youtu.be/MBd1TQfDwa4
 
 O arquivo sai em `dist/`, identificado pelo commit. O script empacota somente
 arquivos versionados e verifica a integridade do arquivo gerado.

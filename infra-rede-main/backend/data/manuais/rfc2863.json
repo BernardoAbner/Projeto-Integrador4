@@ -1,0 +1,9 @@
+{
+  "doc": "RFC 2863 — The Interfaces Group MIB",
+  "url": "https://www.rfc-editor.org/rfc/rfc2863",
+  "sections": [
+    {"id": "rfc2863-oper-status", "section": "§3.1.13 e §6 — ifOperStatus / ifLastChange", "excerpt": "Síntese em português: ifOperStatus informa o estado operacional da interface, incluindo up e down; ifLastChange registra a última mudança. Alternância de estado ajuda a investigar queda intermitente de link (link flapping), mas não prova sua causa física."},
+    {"id": "rfc2863-discards", "section": "§6 — ifOutDiscards / ifHighSpeed", "excerpt": "Síntese em português: ifOutDiscards conta pacotes descartados na saída apesar de não haver erro que impedisse transmissão; falta de buffer é um motivo possível. ifHighSpeed estima a capacidade em milhões de bits por segundo. Compare tráfego e capacidade para investigar saturação de banda e congestionamento; descartes isolados não comprovam saturação."},
+    {"id": "rfc2863-broadcast", "section": "§6 — ifInBroadcastPkts", "excerpt": "Síntese em português: ifInBroadcastPkts conta pacotes recebidos destinados ao endereço de broadcast. Compare a evolução do contador e o intervalo de coleta para calcular a taxa de broadcast. Um contador acumulado não representa diretamente pacotes por segundo."}
+  ]
+}

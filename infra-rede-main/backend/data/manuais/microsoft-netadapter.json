@@ -1,0 +1,7 @@
+{
+  "doc": "Microsoft Learn — Get-NetAdapterStatistics",
+  "url": "https://learn.microsoft.com/en-us/powershell/module/netadapter/get-netadapterstatistics?view=windowsserver2025-ps",
+  "sections": [
+    {"id": "microsoft-statistics", "section": "Description / Examples", "excerpt": "Síntese em português: o cmdlet PowerShell Get-NetAdapterStatistics consulta estatísticas dos adaptadores de rede Windows, incluindo broadcast, multicast, descartes e erros. Sem parâmetro de nome, permite consultar os adaptadores disponíveis. Executado no host Windows, observa esse host: não consulta diretamente as portas de um switch remoto e não substitui os contadores SNMP."}
+  ]
+}

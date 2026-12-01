@@ -1,0 +1,7 @@
+{
+  "doc": "RFC 3635 — Ethernet-like Interface Types",
+  "url": "https://www.rfc-editor.org/rfc/rfc3635",
+  "sections": [
+    {"id": "rfc3635-fcs", "section": "§3 e §4 — dot3StatsFCSErrors", "excerpt": "Síntese em português: dot3StatsFCSErrors contabiliza quadros de tamanho válido com erro na verificação FCS (CRC), excluindo os classificados como erro de alinhamento. Em Ethernet, ifInErrors agrega erros FCS, alinhamento, quadros longos e erros internos de recepção. Erros de entrada genéricos não provam CRC; confirme o contador específico antes de concluir."}
+  ]
+}

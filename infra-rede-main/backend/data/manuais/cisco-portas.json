@@ -1,0 +1,9 @@
+{
+  "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+  "url": "https://www.cisco.com/c/en/us/support/docs/switches/catalyst-6500-series-switches/12027-53.html",
+  "sections": [
+    {"id": "cisco-physical", "section": "Check the Cable and Both Sides of the Connection", "excerpt": "Síntese em português: examine cabos, conectores e as duas pontas de uma conexão quando houver instabilidade física ou link flapping (queda intermitente de link). Compare configuração e estado das portas; testar outro cabo ajuda a isolar problemas físicos."},
+    {"id": "cisco-crc", "section": "Table 1 — CRC / FCS-Err", "excerpt": "Síntese em português: CRC/FCS crescente pode apontar ruído, cabo, porta ou placa de rede defeituosos e incompatibilidade de duplex. Confira as duas extremidades e os contadores antes de atribuir uma causa definitiva."},
+    {"id": "cisco-broadcast", "section": "Table 1 — ignored / Out-Discards", "excerpt": "Síntese em português: tempestades de broadcast (broadcast storm) podem aumentar perdas por falta de buffers de recepção. Descartes de saída podem ocorrer com buffers insuficientes e excesso de tráfego. Investigue broadcast elevado e congestionamento correlacionando contadores, sem inferir automaticamente um loop."}
+  ]
+}

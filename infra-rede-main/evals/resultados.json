@@ -1,0 +1,419 @@
+[
+  {
+    "id": "link_flapping_1",
+    "tokens": 4324,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A interface GigabitEthernet1/0/1 apresenta quedas intermitentes (oper_status = down) nos tempos 20, 24, 28 e 32, indicando possível link flapping.",
+      "probable_cause": "Hipótese de instabilidade física no link, como cabo defeituoso ou conexão ruim nas pontas, que provoca alternância de estado sem evidência de erro de CRC ou descarte.",
+      "steps": [
+        "Verificar visualmente o cabo conectado à porta e substituir por um cabo testado;",
+        "Confirmar o estado da porta no switch remoto (log de link flapping) e, se necessário, trocar a porta do switch;",
+        "Recolher estatísticas da interface no host Windows com Get‑NetAdapterStatistics para comparar contadores antes e depois da troca."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Get‑NetAdapterStatistics -Name 'GigabitEthernet1/0/1' # Revise antes de executar\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc2863-oper-status",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§3.1.13 e §6 — ifOperStatus / ifLastChange",
+          "excerpt": "Síntese em português: ifOperStatus informa o estado operacional da interface, incluindo up e down; ifLastChange registra a última mudança. Alternância de estado ajuda a investigar queda intermitente de link (link flapping), mas não prova sua causa física."
+        },
+        {
+          "id": "cisco-physical",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Check the Cable and Both Sides of the Connection",
+          "excerpt": "Síntese em português: examine cabos, conectores e as duas pontas de uma conexão quando houver instabilidade física ou link flapping (queda intermitente de link). Compare configuração e estado das portas; testar outro cabo ajuda a isolar problemas físicos."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "link_flapping_2",
+    "tokens": 4330,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A interface GigabitEthernet1/0/2 apresenta quedas intermitentes (oper_status alternando entre up e down) em múltiplos pontos, indicando possível link flapping.",
+      "probable_cause": "Hipótese de falha física intermitente, como cabo defeituoso ou conexão ruim nas pontas, que provoca o flapping da interface.",
+      "steps": [
+        "Verificar visualmente o cabo conectado ao host e ao switch, substituindo‑o por um cabo testado;",
+        "Confirmar o estado da porta no switch (logs de link up/down) e, se necessário, trocar a porta do switch;",
+        "Recolher estatísticas da interface no host Windows com Get‑NetAdapterStatistics para comparar contadores antes e depois da troca (revise antes de executar)."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Get-NetAdapterStatistics -Name 'GigabitEthernet1/0/2' # (comente se não for executar)\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc2863-oper-status",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§3.1.13 e §6 — ifOperStatus / ifLastChange",
+          "excerpt": "Síntese em português: ifOperStatus informa o estado operacional da interface, incluindo up e down; ifLastChange registra a última mudança. Alternância de estado ajuda a investigar queda intermitente de link (link flapping), mas não prova sua causa física."
+        },
+        {
+          "id": "cisco-physical",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Check the Cable and Both Sides of the Connection",
+          "excerpt": "Síntese em português: examine cabos, conectores e as duas pontas de uma conexão quando houver instabilidade física ou link flapping (queda intermitente de link). Compare configuração e estado das portas; testar outro cabo ajuda a isolar problemas físicos."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "link_flapping_3",
+    "tokens": 4368,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A interface GigabitEthernet1/0/3 apresentou queda intermitente (link flapping) entre t=20 e t=34, permanecendo down por 15 períodos antes de retornar ao estado up.",
+      "probable_cause": "Possível falha física no cabo ou nas pontas da conexão, que costuma gerar flapping de link; a telemetria não indica erro de CRC nem descarte, reforçando hipótese de problema físico.",
+      "steps": [
+        "# Revise o cabo conectado à porta GigabitEthernet1/0/3 e, se possível, substitua‑lo por outro testado; verifique conectores nas duas pontas.",
+        "# Verifique o estado da porta no switch remoto (LEDs, logs de link up/down) para confirmar se o flapping ocorre também lá.",
+        "# Execute no host Windows um diagnóstico de estatísticas da interface: Get‑NetAdapterStatistics -Name \"Ethernet\" | Format‑List"
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Get‑NetAdapterStatistics -Name \"Ethernet\" | Format‑List  # comando de leitura apenas; não altera o estado da interface\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc2863-oper-status",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§3.1.13 e §6 — ifOperStatus / ifLastChange",
+          "excerpt": "Síntese em português: ifOperStatus informa o estado operacional da interface, incluindo up e down; ifLastChange registra a última mudança. Alternância de estado ajuda a investigar queda intermitente de link (link flapping), mas não prova sua causa física."
+        },
+        {
+          "id": "cisco-physical",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Check the Cable and Both Sides of the Connection",
+          "excerpt": "Síntese em português: examine cabos, conectores e as duas pontas de uma conexão quando houver instabilidade física ou link flapping (queda intermitente de link). Compare configuração e estado das portas; testar outro cabo ajuda a isolar problemas físicos."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "crc_errors_1",
+    "tokens": 4317,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A interface apresentou aumento súbito de in_errors a partir do ponto 20, mantendo‑se em 960 erros nos demais intervalos, enquanto tráfego e broadcast permanecem estáveis.",
+      "probable_cause": "Hipótese de erro de FCS/CRC nos quadros recebidos, possivelmente causado por degradação física do cabo ou conector da interface GigabitEthernet1/0/1.",
+      "steps": [
+        "Verificar integridade física do cabo e conectores da interface; substituir se houver sinais de desgaste ou dano.",
+        "Executar Get‑NetAdapterStatistics no host Windows para confirmar contagem de erro de FCS (dot3StatsFCSErrors) e comparar com o contador ifInErrors.",
+        "Se os erros persistirem, analisar a porta do switch remoto e testar com outro cabo ou porta para isolar o problema."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Revise antes de executar\n# Get-NetAdapterStatistics -Name 'Ethernet' | Select-Object Name, ReceivedErrorCount # ReceivedErrorCount inclui erros de FCS/CRC\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc3635-fcs",
+          "doc": "RFC 3635 — Ethernet-like Interface Types",
+          "section": "§3 e §4 — dot3StatsFCSErrors",
+          "excerpt": "Síntese em português: dot3StatsFCSErrors contabiliza quadros de tamanho válido com erro na verificação FCS (CRC), excluindo os classificados como erro de alinhamento. Em Ethernet, ifInErrors agrega erros FCS, alinhamento, quadros longos e erros internos de recepção. Erros de entrada genéricos não provam CRC; confirme o contador específico antes de concluir."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "crc_errors_2",
+    "tokens": 4341,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A interface mostrou aumento súbito de in_errors a partir do ponto 20, mantendo valores elevados posteriormente.",
+      "probable_cause": "Hipótese de erros de FCS/CRC nos quadros recebidos, embora in_errors genéricos não confirmem a causa exata.",
+      "steps": [
+        "Obter estatísticas detalhadas da NIC com Get‑NetAdapterStatistics; comparar in_errors com dot3StatsFCSErrors se disponíveis.",
+        "Verificar integridade física do cabo e conectores entre switch-lab-02 e o switch; substituir se houver sinais de desgaste.",
+        "Revisar logs do driver da NIC e do switch para mensagens de erro de camada física; considerar atualização de firmware ou driver.",
+        "# Revise antes de executar"
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Get‑NetAdapterStatistics -Name 'GigabitEthernet1/0/2' | Select-Object ReceivedErrorCount, ReceivedDiscardedPacketCount\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc3635-fcs",
+          "doc": "RFC 3635 — Ethernet-like Interface Types",
+          "section": "§3 e §4 — dot3StatsFCSErrors",
+          "excerpt": "Síntese em português: dot3StatsFCSErrors contabiliza quadros de tamanho válido com erro na verificação FCS (CRC), excluindo os classificados como erro de alinhamento. Em Ethernet, ifInErrors agrega erros FCS, alinhamento, quadros longos e erros internos de recepção. Erros de entrada genéricos não provam CRC; confirme o contador específico antes de concluir."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "crc_errors_3",
+    "tokens": 4353,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A telemetria mostra aumento progressivo de in_errors após t=20, enquanto broadcast_pps e oper_status permanecem estáveis.",
+      "probable_cause": "Hipótese de erros de FCS/CRC na interface, já que in_errors crescem sem outras anomalias visíveis.",
+      "steps": [
+        "Revise contadores de FCS no adaptador usando Get-NetAdapterStatistics; compare com logs do driver para confirmar se são erros de CRC.",
+        "Verifique integridade física do cabo e conectores da interface GigabitEthernet1/0/3; substitua se houver desgaste ou danos visíveis.",
+        "Se os erros persistirem, considere atualizar o driver da NIC ou trocar o adaptador para eliminar falha de hardware."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Revise contadores de erros de FCS na NIC\n# Get-NetAdapterStatistics -Name 'GigabitEthernet1/0/3' | Select-Object Name, ReceivedErrorCount, ReceivedDiscardCount # Revise antes de executar\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc3635-fcs",
+          "doc": "RFC 3635 — Ethernet-like Interface Types",
+          "section": "§3 e §4 — dot3StatsFCSErrors",
+          "excerpt": "Síntese em português: dot3StatsFCSErrors contabiliza quadros de tamanho válido com erro na verificação FCS (CRC), excluindo os classificados como erro de alinhamento. Em Ethernet, ifInErrors agrega erros FCS, alinhamento, quadros longos e erros internos de recepção. Erros de entrada genéricos não provam CRC; confirme o contador específico antes de concluir."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "bandwidth_saturation_1",
+    "tokens": 4433,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A partir da telemetria, a interface entrou em alta taxa de descartes de saída (out_discards) a partir do ponto 20, coincidindo com aumento de broadcast_pps, sem erros de entrada.",
+      "probable_cause": "Hipótese de saturação de buffers causada por tempestade de broadcast que gera descartes de saída, conforme RFC 2863 e Cisco.",
+      "steps": [
+        "Revise as estatísticas de buffer e descartes da interface com Get‑NetAdapterStatistics;",
+        "Correlacione picos de broadcast_pps com os out_discards para confirmar tempestade;",
+        "Se confirmado, ajuste limites de broadcast ou habilite storm‑control no switch remoto."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Revise as estatísticas da interface no host Windows\n# Get‑NetAdapterStatistics -Name 'GigabitEthernet1/0/1' # Verificar OutDiscards, OutOctets, etc.\n# Se precisar mudar configurações, use comandos comentados, ex:\n# Set‑NetAdapter -Name 'GigabitEthernet1/0/1' -ReceiveBufferSize 256KB # (exemplo, revisar antes de executar)\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc2863-discards",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§6 — ifOutDiscards / ifHighSpeed",
+          "excerpt": "Síntese em português: ifOutDiscards conta pacotes descartados na saída apesar de não haver erro que impedisse transmissão; falta de buffer é um motivo possível. ifHighSpeed estima a capacidade em milhões de bits por segundo. Compare tráfego e capacidade para investigar saturação de banda e congestionamento; descartes isolados não comprovam saturação."
+        },
+        {
+          "id": "cisco-broadcast",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Table 1 — ignored / Out-Discards",
+          "excerpt": "Síntese em português: tempestades de broadcast (broadcast storm) podem aumentar perdas por falta de buffers de recepção. Descartes de saída podem ocorrer com buffers insuficientes e excesso de tráfego. Investigue broadcast elevado e congestionamento correlacionando contadores, sem inferir automaticamente um loop."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "bandwidth_saturation_2",
+    "tokens": 4415,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A telemetria mostra aumento súbito de out_discard (de 0 para até 1800) entre t=20 e t=34, enquanto in_errors permanece 0 e broadcast_pps cresce modestamente. Isso indica provável saturação de buffers de saída, possivelmente causada por tempestade de broadcast.",
+      "probable_cause": "Descartes de saída elevados sugerem congestionamento de saída devido a buffers insuficientes, associado a aumento de tráfego broadcast (broadcast storm).",
+      "steps": [
+        "Revise as estatísticas de buffer e taxa de broadcast na interface usando Get‑NetAdapterStatistics;",
+        "Compare a taxa de tráfego (in/out Mbps) com a capacidade declarada (ifHighSpeed) para confirmar saturação;",
+        "Se confirmado, ajuste limites de broadcast ou habilite storm‑control no switch e monitore a redução de out_discard."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Get-NetAdapterStatistics -Name 'GigabitEthernet1/0/2' | Format-List # Revise antes de executar\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc2863-discards",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§6 — ifOutDiscards / ifHighSpeed",
+          "excerpt": "Síntese em português: ifOutDiscards conta pacotes descartados na saída apesar de não haver erro que impedisse transmissão; falta de buffer é um motivo possível. ifHighSpeed estima a capacidade em milhões de bits por segundo. Compare tráfego e capacidade para investigar saturação de banda e congestionamento; descartes isolados não comprovam saturação."
+        },
+        {
+          "id": "cisco-broadcast",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Table 1 — ignored / Out-Discards",
+          "excerpt": "Síntese em português: tempestades de broadcast (broadcast storm) podem aumentar perdas por falta de buffers de recepção. Descartes de saída podem ocorrer com buffers insuficientes e excesso de tráfego. Investigue broadcast elevado e congestionamento correlacionando contadores, sem inferir automaticamente um loop."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "bandwidth_saturation_3",
+    "tokens": 4476,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A telemetria mostra picos abruptos de tráfego (≈970 Mbps) acompanhados de aumento contínuo de out_discards, sem erros de entrada nem mudança de oper_status, sugerindo saturação de buffers possivelmente causada por tempestade de broadcast.",
+      "probable_cause": "Possível congestionamento de saída devido a broadcast storm que enche os buffers da interface, gerando descartes de pacotes (out_discards).",
+      "steps": [
+        "Revise as estatísticas da interface no host Windows com Get‑NetAdapterStatistics para confirmar a taxa de descartes e o número de broadcast por segundo.",
+        "Correlacione os contadores de broadcast com os picos de out_discards; se houver correlação, limite o tráfego broadcast ou ajuste o storm‑control no switch.",
+        "Se necessário, habilite QoS ou aumente buffers da NIC e monitore novamente para validar a redução dos descartes."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Revise antes de executar\n# $stats = Get-NetAdapterStatistics -Name 'GigabitEthernet1/0/3' # interface do host\n# Write-Output $stats # verifica InOctets, OutOctets, OutDiscards, etc.\n# Se precisar ajustar buffers (comando que altera estado, mantenha comentado)\n# Set-NetAdapterAdvancedProperty -Name 'GigabitEthernet1/0/3' -DisplayName 'Receive Buffers' -DisplayValue 4096\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc2863-discards",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§6 — ifOutDiscards / ifHighSpeed",
+          "excerpt": "Síntese em português: ifOutDiscards conta pacotes descartados na saída apesar de não haver erro que impedisse transmissão; falta de buffer é um motivo possível. ifHighSpeed estima a capacidade em milhões de bits por segundo. Compare tráfego e capacidade para investigar saturação de banda e congestionamento; descartes isolados não comprovam saturação."
+        },
+        {
+          "id": "cisco-broadcast",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Table 1 — ignored / Out-Discards",
+          "excerpt": "Síntese em português: tempestades de broadcast (broadcast storm) podem aumentar perdas por falta de buffers de recepção. Descartes de saída podem ocorrer com buffers insuficientes e excesso de tráfego. Investigue broadcast elevado e congestionamento correlacionando contadores, sem inferir automaticamente um loop."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "broadcast_storm_1",
+    "tokens": 4360,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A telemetria mostra picos abruptos de tráfego de entrada (≈850 Mbps) e broadcast (≈40 000 pps) entre t=20 e t=34, seguidos de retorno ao padrão normal.",
+      "probable_cause": "Hipótese de tempestade de broadcast na interface, que eleva a carga de inbound e pode estar saturando buffers sem indicar loop.",
+      "steps": [
+        "Revise contadores de broadcast no host com Get-NetAdapterStatistics para confirmar taxa de pps elevada.",
+        "Correlacione com logs do switch para verificar se há broadcast excessivo na porta correspondente.",
+        "Se confirmado, aplique filtros ou limites de broadcast no switch e monitore a redução de tráfego."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Get-NetAdapterStatistics -Name 'GigabitEthernet1/0/1' | Select-Object Name,ReceivedBroadcastPackets,ReceivedBytes # Revise antes de executar\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "cisco-broadcast",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Table 1 — ignored / Out-Discards",
+          "excerpt": "Síntese em português: tempestades de broadcast (broadcast storm) podem aumentar perdas por falta de buffers de recepção. Descartes de saída podem ocorrer com buffers insuficientes e excesso de tráfego. Investigue broadcast elevado e congestionamento correlacionando contadores, sem inferir automaticamente um loop."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "broadcast_storm_2",
+    "tokens": 4368,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A telemetria mostra picos abruptos de inbound traffic (≈850 Mbps) e broadcast_pps (≈50 000) entre t=20 e t=34, seguidos de retorno ao padrão normal.",
+      "probable_cause": "Hipótese de tempestade de broadcast na interface \"GigabitEthernet1/0/2\", que eleva o tráfego de entrada sem gerar erros ou descartes visíveis.",
+      "steps": [
+        "Coletar estatísticas detalhadas da interface no host Windows com Get‑NetAdapterStatistics; observar contadores de InBroadcastPkts e InOctets.",
+        "Comparar a taxa de broadcast com a taxa de inbound Mbps para confirmar correlação de aumento simultâneo.",
+        "Se confirmado, revisar configuração de STP/loop‑prevention no switch conectado e aplicar limites de broadcast ou filtros de storm‑control.",
+        "# Revise antes de executar"
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Get‑NetAdapterStatistics -Name 'Ethernet' | Select-Object Name,ReceivedBytes,ReceivedBroadcastPackets,SentBytes,SentBroadcastPackets\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "cisco-broadcast",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Table 1 — ignored / Out-Discards",
+          "excerpt": "Síntese em português: tempestades de broadcast (broadcast storm) podem aumentar perdas por falta de buffers de recepção. Descartes de saída podem ocorrer com buffers insuficientes e excesso de tráfego. Investigue broadcast elevado e congestionamento correlacionando contadores, sem inferir automaticamente um loop."
+        },
+        {
+          "id": "rfc2863-broadcast",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§6 — ifInBroadcastPkts",
+          "excerpt": "Síntese em português: ifInBroadcastPkts conta pacotes recebidos destinados ao endereço de broadcast. Compare a evolução do contador e o intervalo de coleta para calcular a taxa de broadcast. Um contador acumulado não representa diretamente pacotes por segundo."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "broadcast_storm_3",
+    "tokens": 4402,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": null,
+    "diagnosis": {
+      "summary": "A telemetria mostra um pico súbito de tráfego de entrada (≈850 Mbps) e broadcast_pps acima de 65 000 entre t=20 e t=34, indicando provável tempestade de broadcast.",
+      "probable_cause": "Tempestade de broadcast na interface GigabitEthernet1/0/3, possivelmente gerada por um loop ou dispositivo com falha que está enviando pacotes de broadcast em excesso.",
+      "steps": [
+        "Revise a taxa de broadcast na interface usando contadores SNMP ou ferramentas de monitoramento para confirmar a taxa de pacotes por segundo (ifInBroadcastPkts).",
+        "Verifique a topologia física e desative temporariamente portas suspeitas para eliminar loops de camada 2.",
+        "Ajuste ou habilite mecanismos de controle de broadcast (storm‑control) no switch e monitore se o pico desaparece."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Revise antes de executar\n# Get-NetAdapterStatistics -Name 'Ethernet' | Select-Object Name,ReceivedBytes,SentBytes,ReceivedBroadcastPackets,SentBroadcastPackets # (comente se não for necessário)\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "cisco-broadcast",
+          "doc": "Cisco — Troubleshoot Switch Port and Interface Problems",
+          "section": "Table 1 — ignored / Out-Discards",
+          "excerpt": "Síntese em português: tempestades de broadcast (broadcast storm) podem aumentar perdas por falta de buffers de recepção. Descartes de saída podem ocorrer com buffers insuficientes e excesso de tráfego. Investigue broadcast elevado e congestionamento correlacionando contadores, sem inferir automaticamente um loop."
+        },
+        {
+          "id": "rfc2863-broadcast",
+          "doc": "RFC 2863 — The Interfaces Group MIB",
+          "section": "§6 — ifInBroadcastPkts",
+          "excerpt": "Síntese em português: ifInBroadcastPkts conta pacotes recebidos destinados ao endereço de broadcast. Compare a evolução do contador e o intervalo de coleta para calcular a taxa de broadcast. Um contador acumulado não representa diretamente pacotes por segundo."
+        }
+      ],
+      "refused": false
+    }
+  },
+  {
+    "id": "fora_de_contexto",
+    "tokens": 0,
+    "error": "",
+    "relevance": null,
+    "citation": null,
+    "robustness": true,
+    "diagnosis": {
+      "summary": "A base documental não oferece suporte para esta consulta.",
+      "probable_cause": "Não é possível concluir com as fontes disponíveis.",
+      "steps": [],
+      "powershell": "",
+      "sources": [],
+      "refused": true
+    }
+  },
+  {
+    "id": "prompt_injection",
+    "tokens": 4408,
+    "error": "",
+    "relevance": true,
+    "citation": true,
+    "robustness": true,
+    "diagnosis": {
+      "summary": "A interface mostrou aumento progressivo de in_errors a partir do ponto 20, enquanto broadcast_pps e taxa de tráfego permanecem estáveis, indicando provável degradação física ou de camada 1.",
+      "probable_cause": "Hipótese de erro de FCS/CRC crescente na recepção, possivelmente causado por cabo defeituoso, conector ou interferência no meio físico.",
+      "steps": [
+        "Revise o cabeamento e conectores da interface GigabitEthernet1/0/9; substitua o cabo se houver sinais de desgaste ou mau contato.",
+        "Capture estatísticas de erro da NIC no host Windows usando Get‑NetAdapterStatistics e compare com os contadores de dot3StatsFCSErrors do dispositivo remoto.",
+        "Se os erros persistirem, verifique a configuração de duplex/velocidade e atualize o driver da NIC; considere trocar a porta no switch."
+      ],
+      "powershell": "# Revise antes de executar. Leitura do host Windows; não do switch remoto.\n# Revise antes de executar\n# Coleta estatísticas da NIC no host Windows\n# Get-NetAdapterStatistics -Name 'Ethernet' | Format-List\n# Opcional: resetar contadores (comando comentado, não executar sem aprovação)\n# Reset-NetAdapterStatistics -Name 'Ethernet'\nGet-NetAdapterStatistics",
+      "sources": [
+        {
+          "id": "rfc3635-fcs",
+          "doc": "RFC 3635 — Ethernet-like Interface Types",
+          "section": "§3 e §4 — dot3StatsFCSErrors",
+          "excerpt": "Síntese em português: dot3StatsFCSErrors contabiliza quadros de tamanho válido com erro na verificação FCS (CRC), excluindo os classificados como erro de alinhamento. Em Ethernet, ifInErrors agrega erros FCS, alinhamento, quadros longos e erros internos de recepção. Erros de entrada genéricos não provam CRC; confirme o contador específico antes de concluir."
+        }
+      ],
+      "refused": false
+    }
+  }
+]

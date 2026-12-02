@@ -56,3 +56,29 @@ class DiagnoseResponse(BaseModel):
 class ErrorResponse(BaseModel):
     error: str
     fields: dict[str, str]
+
+
+class SnmpFeatureRow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    etherStatsPkts1024to1518Octets: float = Field(ge=0)
+    etherStatsPkts128to255Octets: float = Field(ge=0)
+    etherStatsPkts256to511Octets: float = Field(ge=0)
+    etherStatsPkts512to1023Octets: float = Field(ge=0)
+    etherStatsPkts64Octets: float = Field(ge=0)
+    etherStatsPkts65to127Octets: float = Field(ge=0)
+    ifHCInOctets: float = Field(ge=0)
+    ifHCOutOctets: float = Field(ge=0)
+    ifInDiscards: float = Field(ge=0)
+    ifInMulticastPkts: float = Field(ge=0)
+    ifInUcastPkts: float = Field(ge=0)
+    ifOutBroadcastPkts: float = Field(ge=0)
+    ifOutDiscards: float = Field(ge=0)
+    ifOutMulticastPkts: float = Field(ge=0)
+    ifOutUcastPkts: float = Field(ge=0)
+
+
+class SnmpDiagnoseRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rows: list[SnmpFeatureRow] = Field(min_length=1, max_length=500)
+    device: str | None = None
+    interface: str | None = None

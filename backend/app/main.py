@@ -6,9 +6,22 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.models import DiagnoseRequest, DiagnoseResponse, ErrorResponse, Scenario
-from app.scenarios import SCENARIOS, emulate_metrics
-from app.detector import initialize_detector
+from app.models import (
+    DiagnoseRequest,
+    DiagnoseResponse,
+    ErrorResponse,
+    Scenario,
+    SnmpDiagnoseRequest,
+)
+from app.scenarios import (
+    SCENARIOS,
+    emulate_metrics,
+    is_pi3_scenario,
+    list_all_scenarios,
+    load_pi3_scenario,
+    snmp_rows_to_metrics,
+)
+from app.detector import initialize_detector, load_pi3_model
 from app.diagnose import DiagnosisError
 from app.pipeline import run_pipeline
 
@@ -74,13 +87,14 @@ def health():
         "service": "rede-clara",
         "version": APP_VERSION,
         "detector_ready": True,
+        "pi3_model_ready": load_pi3_model() is not None,
         "llm_configured": bool(os.getenv("GROQ_API_KEY")),
     }
 
 
 @app.get("/api/scenarios", response_model=list[Scenario])
-def list_scenarios():
-    return list(SCENARIOS.values())
+def list_scenarios(include_pi3: bool = False):
+    return list_all_scenarios(include_pi3=include_pi3)
 
 
 @app.post(
@@ -88,6 +102,9 @@ def list_scenarios():
     responses={status: {"model": ErrorResponse} for status in (422, 429, 502)},
 )
 def diagnose(payload: DiagnoseRequest):
+    if is_pi3_scenario(payload.scenario_id):
+        metrics, snmp_rows = load_pi3_scenario(payload.scenario_id)
+        return run_pipeline(metrics, snmp_rows=snmp_rows)
     if payload.scenario_id not in SCENARIOS:
         return JSONResponse(
             status_code=422,
@@ -97,3 +114,19 @@ def diagnose(payload: DiagnoseRequest):
             },
         )
     return run_pipeline(emulate_metrics(payload.scenario_id))
+
+
+@app.post(
+    "/api/diagnose/snmp", response_model=DiagnoseResponse,
+    responses={status: {"model": ErrorResponse} for status in (422, 429, 502)},
+)
+def diagnose_snmp(payload: SnmpDiagnoseRequest):
+    """Analisa amostras brutas SNMP (15 features RMON/IF-MIB) usando o modelo do PI III."""
+    raw_rows = [row.model_dump() for row in payload.rows]
+    metrics = snmp_rows_to_metrics(raw_rows)
+    context = {}
+    if payload.device:
+        context["device"] = payload.device
+    if payload.interface:
+        context["interface"] = payload.interface
+    return run_pipeline(metrics, snmp_rows=raw_rows, context=context or None)

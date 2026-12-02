@@ -40,7 +40,7 @@ def retrieve(query: str, *, min_score: float | None = None) -> list[Source]:
     return [sections[int(i)] for i in scores.argsort()[::-1][:4] if scores[i] >= threshold]
 
 
-def metric_query(metrics) -> str:
+def metric_query(metrics, *, pi3_class: str | None = None) -> str:
     """Only measured signals shape retrieval; interface descriptions cannot steer it."""
     rows = [m.model_dump() if hasattr(m, "model_dump") else m for m in metrics]
     signals = []
@@ -52,4 +52,8 @@ def metric_query(metrics) -> str:
         signals.append("saturação de banda congestionamento ifOutDiscards buffers")
     if any(m.get("broadcast_pps", 0) > 1000 for m in rows):
         signals.append("tempestade broadcast storm taxa broadcast buffers")
+    if pi3_class and pi3_class != "normal":
+        signals.append("saturação de banda sobrecarga tráfego buffers descartes interface Ethernet")
+    elif not signals and any(m.get("in_mbps", 0) > 800 or m.get("out_mbps", 0) > 800 for m in rows):
+        signals.append("saturação de banda congestionamento buffers tráfego")
     return " ".join(signals)

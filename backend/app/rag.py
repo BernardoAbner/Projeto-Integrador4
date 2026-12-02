@@ -33,11 +33,19 @@ def index():
     return sections, vectorizer, matrix
 
 
-def retrieve(query: str, *, min_score: float | None = None) -> list[Source]:
+def retrieve_with_scores(query: str, *, min_score: float | None = None) -> list[tuple[Source, float]]:
     threshold = float(os.getenv("RAG_MIN_SCORE", DEFAULT_MIN_SCORE)) if min_score is None else min_score
     sections, vectorizer, matrix = index()
     scores = cosine_similarity(vectorizer.transform([query]), matrix)[0]
-    return [sections[int(i)] for i in scores.argsort()[::-1][:4] if scores[i] >= threshold]
+    return [
+        (sections[int(i)], round(float(scores[i]), 4))
+        for i in scores.argsort()[::-1][:4]
+        if scores[i] >= threshold
+    ]
+
+
+def retrieve(query: str, *, min_score: float | None = None) -> list[Source]:
+    return [source for source, _score in retrieve_with_scores(query, min_score=min_score)]
 
 
 def metric_query(metrics, *, pi3_class: str | None = None) -> str:

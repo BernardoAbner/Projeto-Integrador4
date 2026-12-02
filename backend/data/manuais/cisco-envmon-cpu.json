@@ -1,0 +1,26 @@
+{
+  "doc": "Cisco IOS — Saúde de Hardware, CPU, Memória e Negociação (CISCO-ENVMON-MIB)",
+  "url": "https://www.cisco.com/c/en/us/support/docs/switches/catalyst-9300-series-switches/216145-troubleshoot-high-cpu-utilization-on-cat.html",
+  "sections": [
+    {
+      "id": "cisco-cpu-memory",
+      "section": "Alta utilização de CPU e Memória (CISCO-PROCESS-MIB / CISCO-MEMORY-POOL-MIB)",
+      "excerpt": "Síntese em português: utilização sustentada de CPU ou memória acima dos limiares críticos no Cisco IOS pode degradar controle STP, SNMP e resposta da gerência. Use 'show processes cpu sorted' e 'show memory statistics' para identificar processos consumidores (como ARP Input, Spanning Tree ou SNMP ENGINE) antes de qualquer intervenção."
+    },
+    {
+      "id": "cisco-envmon",
+      "section": "Temperatura, Ventoinhas e Fontes (CISCO-ENVMON-MIB)",
+      "excerpt": "Síntese em português: sensores ambientais Cisco monitoram temperatura interna, ventoinhas (fan) e fontes de alimentação (PSU). Alertas ambientais exigem inspeção imediata com 'show environment all' para evitar desligamento térmico do switch ou falha em cascata."
+    },
+    {
+      "id": "cisco-speed-duplex",
+      "section": "Queda de velocidade e Half-Duplex (Autonegociação Ethernet)",
+      "excerpt": "Síntese em português: quando uma porta Cisco cai para velocidade inferior (ex.: de 1000 Mbps para 100 Mbps) ou opera em half-duplex, surgem colisões tardias (late collisions) e erros CRC/FCS. Confirme a negociação nas duas pontas com 'show interfaces status' e inspecione cabeamento/transceptor."
+    },
+    {
+      "id": "cisco-uptime-reboot",
+      "section": "Reinicialização inesperada e disponibilidade (sysUpTime / show version)",
+      "excerpt": "Síntese em português: queda abrupta de sysUpTime indica reinicialização do switch por queda de energia, falha de fonte ou crash de IOS. Consulte 'show version' para verificar o motivo do último reload ('System returned to ROM by...') e 'show logging' para eventos anteriores."
+    }
+  ]
+}

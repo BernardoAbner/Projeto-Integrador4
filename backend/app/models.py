@@ -82,3 +82,57 @@ class SnmpDiagnoseRequest(BaseModel):
     rows: list[SnmpFeatureRow] = Field(min_length=1, max_length=500)
     device: str | None = None
     interface: str | None = None
+
+
+class TransparencyMeta(BaseModel):
+    model: str | None = None
+    provider: str = "groq"
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    latency_ms: float = 0.0
+    anonymized_counts: dict[str, int] = Field(default_factory=lambda: {"IP": 0, "MAC": 0, "HOST": 0})
+    source_scores: dict[str, float] = Field(default_factory=dict)
+
+
+class EnrichedDiagnoseResponse(DiagnoseResponse):
+    cisco_commands: list[str] = Field(default_factory=list)
+    ml_details: dict = Field(default_factory=dict)
+    transparency: TransparencyMeta = Field(default_factory=TransparencyMeta)
+
+
+class TriggerCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=3, max_length=200)
+    expression: str = Field(min_length=5, max_length=1000)
+    recovery_expression: str = ""
+    severity: Literal["info", "warning", "average", "high", "disaster"] = "warning"
+    category: str = "custom"
+    mib_oid: str = "IF-MIB"
+    description: str = Field(min_length=3, max_length=600)
+    cisco_commands: list[str] = Field(default_factory=list)
+
+
+class TriggerUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    status: Literal["active", "silenced"] | None = None
+    silence_minutes: int | None = Field(default=None, ge=1, le=10080)
+    reason: str | None = Field(default=None, max_length=300)
+    expression: str | None = Field(default=None, min_length=5, max_length=1000)
+
+
+class TriggerTranslateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expression: str = Field(min_length=5, max_length=1000)
+    recovery_expression: str = ""
+    trigger_name: str | None = Field(default=None, max_length=200)
+
+
+class TriggerProposeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instruction: str = Field(min_length=5, max_length=600)
+
+
+class TriggerConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    proposal_id: str = Field(min_length=4, max_length=64)

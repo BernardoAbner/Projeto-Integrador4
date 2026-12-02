@@ -1,0 +1,21 @@
+{
+  "doc": "Zabbix — Template Oficial Cisco IOS by SNMP e Expressões de Triggers",
+  "url": "https://www.zabbix.com/integrations/cisco",
+  "sections": [
+    {
+      "id": "zabbix-cisco-expressions",
+      "section": "Sintaxe de Expressões de Triggers Zabbix (last, avg, min, max, count, change, nodata)",
+      "excerpt": "Síntese em português: no template oficial 'Cisco IOS by SNMP', triggers combinam funções sobre itens SNMP como last(/host/key) para estado atual, avg/min/max(/host/key,janela) para tendências sustentadas (ex.: 5m ou 15m), count(/host/key,janela,\"eq\",\"2\") para contagem de quedas repetitivas, change() para queda de velocidade e nodata() para perda de coleta SNMP."
+    },
+    {
+      "id": "zabbix-cisco-hysteresis",
+      "section": "Macros de Usuário e Histerese (recovery_expression)",
+      "excerpt": "Síntese em português: macros como {$IF.UTIL.MAX}, {$IF.ERRORS.WARN}, {$CPU.UTIL.CRIT} e {$TEMP_CRIT} permitem calibrar limiares por switch ou porta sem reescrever a expressão. Definir uma recovery_expression com margem inferior (histerese) evita disparos repetitivos quando a métrica oscila próximo ao limite."
+    },
+    {
+      "id": "zabbix-cisco-flapping-preventive",
+      "section": "Detecção preventiva de mau contato por flapping repetitivo",
+      "excerpt": "Síntese em português: expressões com count(/host/net.if.status[ifOperStatus],janela,\"eq\",\"2\")>=3 identificam portas que alternam repetidamente entre up e down mesmo antes de acumularem erros CRC elevados, permitindo atuação preventiva em cabos frouxos, conectores oxidados ou transceptores degradados."
+    }
+  ]
+}

@@ -1,0 +1,197 @@
+[
+  {
+    "id": "cisco-link-down",
+    "name": "Interface {#IFNAME}: Link down",
+    "expression": "last(/Cisco IOS by SNMP/net.if.status[ifOperStatus.{#SNMPINDEX}])=2 and last(/Cisco IOS by SNMP/net.if.status[ifOperStatus.{#SNMPINDEX}],#2)=1",
+    "recovery_expression": "last(/Cisco IOS by SNMP/net.if.status[ifOperStatus.{#SNMPINDEX}])=1",
+    "severity": "average",
+    "category": "interface",
+    "mib_oid": "IF-MIB::ifOperStatus (1.3.6.1.2.1.2.2.1.8)",
+    "description": "Dispara quando o estado operacional da interface muda de up (1) para down (2).",
+    "cisco_commands": [
+      "show interfaces status",
+      "show logging"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-link-flapping",
+    "name": "Interface {#IFNAME}: Link flapping / oscilação repetitiva",
+    "expression": "count(/Cisco IOS by SNMP/net.if.status[ifOperStatus.{#SNMPINDEX}],10m,\"eq\",\"2\")>=3",
+    "recovery_expression": "count(/Cisco IOS by SNMP/net.if.status[ifOperStatus.{#SNMPINDEX}],15m,\"eq\",\"2\")=0",
+    "severity": "high",
+    "category": "interface",
+    "mib_oid": "IF-MIB::ifOperStatus (1.3.6.1.2.1.2.2.1.8)",
+    "description": "Identifica oscilações repetitivas entre up e down (3 ou mais quedas em 10 min), forte indício preventivo de mau contato físico ou transceptor degradado.",
+    "cisco_commands": [
+      "show interfaces",
+      "show logging",
+      "show interface status err-disabled"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-high-bandwidth",
+    "name": "Interface {#IFNAME}: High bandwidth usage (> {$IF.UTIL.MAX}%)",
+    "expression": "avg(/Cisco IOS by SNMP/net.if.in[ifHCInOctets.{#SNMPINDEX}],15m)>({$IF.UTIL.MAX}/100)*last(/Cisco IOS by SNMP/net.if.speed[ifHighSpeed.{#SNMPINDEX}])",
+    "recovery_expression": "avg(/Cisco IOS by SNMP/net.if.in[ifHCInOctets.{#SNMPINDEX}],15m)<(({$IF.UTIL.MAX}-10)/100)*last(/Cisco IOS by SNMP/net.if.speed[ifHighSpeed.{#SNMPINDEX}])",
+    "severity": "warning",
+    "category": "bandwidth",
+    "mib_oid": "IF-MIB::ifHCInOctets (1.3.6.1.2.1.31.1.1.1.6)",
+    "description": "Utilização média da interface acima do limite configurado na macro {$IF.UTIL.MAX} por 15 minutos consecutivos.",
+    "cisco_commands": [
+      "show interfaces",
+      "show interfaces counters"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-high-error-rate",
+    "name": "Interface {#IFNAME}: High error rate (CRC / ifInErrors)",
+    "expression": "min(/Cisco IOS by SNMP/net.if.in.errors[ifInErrors.{#SNMPINDEX}],5m)>{$IF.ERRORS.WARN}",
+    "recovery_expression": "max(/Cisco IOS by SNMP/net.if.in.errors[ifInErrors.{#SNMPINDEX}],5m)<{$IF.ERRORS.WARN}*0.8",
+    "severity": "warning",
+    "category": "errors",
+    "mib_oid": "IF-MIB::ifInErrors (1.3.6.1.2.1.2.2.1.14) / EtherLike-MIB::dot3StatsFCSErrors",
+    "description": "Taxa sustentada de erros de entrada acima do limiar por 5 minutos, podendo indicar ruído, cabo defeituoso ou duplex mismatch.",
+    "cisco_commands": [
+      "show interfaces counters errors",
+      "show interfaces"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-high-out-discards",
+    "name": "Interface {#IFNAME}: High output discards",
+    "expression": "min(/Cisco IOS by SNMP/net.if.out.discards[ifOutDiscards.{#SNMPINDEX}],5m)>{$IF.DISCARDS.WARN}",
+    "recovery_expression": "max(/Cisco IOS by SNMP/net.if.out.discards[ifOutDiscards.{#SNMPINDEX}],5m)=0",
+    "severity": "warning",
+    "category": "bandwidth",
+    "mib_oid": "IF-MIB::ifOutDiscards (1.3.6.1.2.1.2.2.1.19)",
+    "description": "Descartes de pacotes na fila de saída indicando congestionamento ou falta de buffers na interface.",
+    "cisco_commands": [
+      "show interfaces",
+      "show interfaces counters errors"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-broadcast-storm",
+    "name": "Interface {#IFNAME}: Broadcast storm detected",
+    "expression": "avg(/Cisco IOS by SNMP/net.if.in.broadcast[ifHCInBroadcastPkts.{#SNMPINDEX}],5m)>{$IF.BCAST.MAX}",
+    "recovery_expression": "avg(/Cisco IOS by SNMP/net.if.in.broadcast[ifHCInBroadcastPkts.{#SNMPINDEX}],5m)<{$IF.BCAST.MAX}*0.5",
+    "severity": "high",
+    "category": "layer2",
+    "mib_oid": "IF-MIB::ifHCInBroadcastPkts (1.3.6.1.2.1.31.1.1.1.9)",
+    "description": "Rajada sustentada de pacotes broadcast acima do limiar, exigindo verificação de loop L2 / STP e storm-control.",
+    "cisco_commands": [
+      "show storm-control broadcast",
+      "show spanning-tree detail",
+      "show mac address-table"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-lower-speed",
+    "name": "Interface {#IFNAME}: Ethernet has changed to lower speed than it was before",
+    "expression": "change(/Cisco IOS by SNMP/net.if.speed[ifHighSpeed.{#SNMPINDEX}])<0 and last(/Cisco IOS by SNMP/net.if.speed[ifHighSpeed.{#SNMPINDEX}])>0",
+    "recovery_expression": "last(/Cisco IOS by SNMP/net.if.speed[ifHighSpeed.{#SNMPINDEX}])>=1000",
+    "severity": "info",
+    "category": "interface",
+    "mib_oid": "IF-MIB::ifHighSpeed (1.3.6.1.2.1.31.1.1.1.15)",
+    "description": "A porta renegociou para velocidade inferior (ex.: 1 Gbps para 100 Mbps), sinal clássico de par de cabo danificado ou conector oxidado.",
+    "cisco_commands": [
+      "show interfaces status",
+      "show interfaces"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-half-duplex",
+    "name": "Interface {#IFNAME}: In half-duplex mode",
+    "expression": "last(/Cisco IOS by SNMP/net.if.duplex[dot3StatsDuplexStatus.{#SNMPINDEX}])=2",
+    "recovery_expression": "last(/Cisco IOS by SNMP/net.if.duplex[dot3StatsDuplexStatus.{#SNMPINDEX}])=3",
+    "severity": "warning",
+    "category": "interface",
+    "mib_oid": "EtherLike-MIB::dot3StatsDuplexStatus (1.3.6.1.2.1.10.7.2.1.19)",
+    "description": "Interface operando em half-duplex (valor 2), causando colisões tardias e queda severa de desempenho.",
+    "cisco_commands": [
+      "show interfaces status",
+      "show interfaces counters errors"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-high-cpu",
+    "name": "High CPU utilization (over {$CPU.UTIL.CRIT}% for 5m)",
+    "expression": "min(/Cisco IOS by SNMP/system.cpu.util[cpmCPUTotal5minRev],5m)>{$CPU.UTIL.CRIT}",
+    "recovery_expression": "max(/Cisco IOS by SNMP/system.cpu.util[cpmCPUTotal5minRev],5m)<{$CPU.UTIL.CRIT}-10",
+    "severity": "high",
+    "category": "system",
+    "mib_oid": "CISCO-PROCESS-MIB::cpmCPUTotal5minRev (1.3.6.1.4.1.9.9.109.1.1.1.1.8)",
+    "description": "CPU do switch Cisco sustentadamente acima do limiar crítico por 5 minutos.",
+    "cisco_commands": [
+      "show processes cpu sorted",
+      "show logging"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-high-memory",
+    "name": "High memory utilization (over {$MEMORY.UTIL.MAX}% for 5m)",
+    "expression": "min(/Cisco IOS by SNMP/vm.memory.util[ciscoMemoryPoolUsed],5m)>{$MEMORY.UTIL.MAX}",
+    "recovery_expression": "max(/Cisco IOS by SNMP/vm.memory.util[ciscoMemoryPoolUsed],5m)<{$MEMORY.UTIL.MAX}-10",
+    "severity": "average",
+    "category": "system",
+    "mib_oid": "CISCO-MEMORY-POOL-MIB::ciscoMemoryPoolUsed (1.3.6.1.4.1.9.9.48.1.1.1.5)",
+    "description": "Consumo de memória do pool principal Cisco acima do limite seguro por 5 minutos.",
+    "cisco_commands": [
+      "show memory statistics",
+      "show processes memory sorted"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-envmon-hardware",
+    "name": "Hardware sensor alert: Temperature / Fan / PSU critical",
+    "expression": "last(/Cisco IOS by SNMP/sensor.temp.value[ciscoEnvMonTemperatureStatusValue])>{$TEMP_CRIT} or last(/Cisco IOS by SNMP/sensor.psu.status[ciscoEnvMonSupplyState])>1",
+    "recovery_expression": "last(/Cisco IOS by SNMP/sensor.temp.value[ciscoEnvMonTemperatureStatusValue])<{$TEMP_CRIT}-5 and last(/Cisco IOS by SNMP/sensor.psu.status[ciscoEnvMonSupplyState])=1",
+    "severity": "disaster",
+    "category": "hardware",
+    "mib_oid": "CISCO-ENVMON-MIB (1.3.6.1.4.1.9.9.13)",
+    "description": "Alerta crítico de temperatura interna ou falha de fonte/ventoinha no chassi Cisco.",
+    "cisco_commands": [
+      "show environment all",
+      "show logging"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  },
+  {
+    "id": "cisco-device-rebooted",
+    "name": "Device has been restarted (uptime < 10m) or SNMP unavailable",
+    "expression": "last(/Cisco IOS by SNMP/system.uptime[sysUpTime])<10m or nodata(/Cisco IOS by SNMP/zabbix[host,snmp,available],5m)=1",
+    "recovery_expression": "last(/Cisco IOS by SNMP/system.uptime[sysUpTime])>=10m",
+    "severity": "high",
+    "category": "availability",
+    "mib_oid": "SNMPv2-MIB::sysUpTime (1.3.6.1.2.1.1.3.0)",
+    "description": "Switch reiniciado recentemente (uptime menor que 10 minutos) ou sem resposta SNMP por 5 minutos.",
+    "cisco_commands": [
+      "show version",
+      "show logging",
+      "show environment all"
+    ],
+    "status": "active",
+    "origin": "official_template"
+  }
+]

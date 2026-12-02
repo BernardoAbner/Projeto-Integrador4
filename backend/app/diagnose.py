@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, Valida
 
 from .anonymize import MAC, Anonymizer
 from .models import Anomaly, Diagnosis, Metric
-from .rag import metric_query, retrieve
+from .rag import metric_query, retrieve_with_scores
 
 API_BASE = "https://api.groq.com/openai/v1"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
@@ -71,6 +71,108 @@ Seja objetivo: até 3 passos curtos, resumo e causa em até 2 frases cada.
 # ponytail: a small allowlist keeps generated script inert except for reviewed reads;
 # extend only with a reviewed exact command when another host diagnostic is needed.
 SAFE_READS = {"Get-NetAdapterStatistics"}
+
+# Allowlist estrita de comandos CLI Cisco IOS somente leitura (show ...).
+SAFE_CISCO_SHOW_RE = re.compile(
+    r"^(?:show\s+(?:interfaces?(?:\s+(?:status(?:\s+err-disabled)?|counters(?:\s+errors)?|[A-Za-z0-9./:-]+))?|"
+    r"logging|spanning-tree(?:\s+detail)?|storm-control(?:\s+broadcast)?|"
+    r"mac\s+address-table(?:\s+interface\s+[A-Za-z0-9./:-]+)?|"
+    r"cdp\s+neighbors(?:\s+detail)?|processes\s+(?:cpu|memory)\s+sorted|"
+    r"memory\s+statistics|environment\s+all|version|errdisable\s+recovery))$",
+    re.IGNORECASE,
+)
+
+
+def safe_cisco_cli(commands: list[str] | str) -> list[str]:
+    """Permite apenas comandos Cisco IOS read-only da allowlist; demais vêm comentados com '!'."""
+    raw_lines = commands.splitlines() if isinstance(commands, str) else list(commands)
+    sanitized: list[str] = []
+    for raw in raw_lines:
+        line = raw.strip()
+        if not line:
+            continue
+        if line.startswith("!"):
+            sanitized.append(line)
+            continue
+        # Bloqueia encadeamento de comandos, pipes ou caracteres perigosos.
+        if any(ch in line for ch in (";", "|", "&", "`", "$", "\n", "\r")):
+            sanitized.append(f"! [BLOQUEADO - revise antes] {line}")
+            continue
+        if SAFE_CISCO_SHOW_RE.fullmatch(line):
+            sanitized.append(line)
+        else:
+            sanitized.append(f"! [REVISE - fora da allowlist read-only] {line}")
+    return sanitized
+
+
+def suggest_cisco_commands(metrics, *, pi3_class: str | None = None, interface: str | None = None) -> list[str]:
+    """Sugere comandos CLI Cisco read-only coerentes com os sinais observados."""
+    rows = [m.model_dump() if hasattr(m, "model_dump") else m for m in metrics]
+    iface = interface if interface and re.fullmatch(r"[A-Za-z0-9./:-]{2,32}", interface) else None
+    cmds: list[str] = [f"show interfaces {iface}" if iface else "show interfaces status"]
+    if any(m.get("oper_status") == "down" for m in rows):
+        cmds.extend(["show logging", "show interface status err-disabled"])
+    if any(m.get("in_errors", 0) > 0 for m in rows):
+        cmds.append("show interfaces counters errors")
+    if any(m.get("out_discards", 0) > 0 for m in rows) or (pi3_class and pi3_class != "normal"):
+        cmds.extend(["show interfaces counters", "show processes cpu sorted"])
+    if any(m.get("broadcast_pps", 0) > 1000 for m in rows):
+        cmds.extend(["show storm-control broadcast", "show spanning-tree detail", "show mac address-table"])
+    return safe_cisco_cli(list(dict.fromkeys(cmds)))
+
+
+def call_llm_json(
+    system_prompt: str,
+    user_payload: dict,
+    *,
+    client=None,
+    llm_config: LLMConfig | None = None,
+    usage: dict | None = None,
+    max_tokens: int = MAX_TOKENS,
+) -> str:
+    """Executa uma chamada JSON-mode compatível com Groq/OpenAI com cache de modelo e erros padronizados."""
+    base_url, model, key = resolve_llm_config(llm_config)
+    provider = llm_config.provider if llm_config else "groq"
+    headers = {"Authorization": f"Bearer {key}"}
+    payload = {
+        "model": model,
+        "max_tokens": max_tokens,
+        "temperature": 0.1,
+        "response_format": {"type": "json_object"},
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
+        ],
+    }
+    if model.startswith("openai/gpt-oss-"):
+        payload["reasoning_effort"] = "low"
+    owned_client = client is None
+    client = client if client is not None else httpx.Client()
+    started = time.perf_counter()
+    try:
+        verify_model(client, headers, model, base_url=base_url, use_global_cache=owned_client)
+        response = client.post(
+            f"{base_url}/chat/completions",
+            headers=headers,
+            json=payload,
+            timeout=TIMEOUT_SECONDS,
+        )
+        check_status(response)
+        result = response.json()
+        if usage is not None:
+            for name in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                usage[name] = int(result.get("usage", {}).get(name, 0))
+            usage["model"] = model
+            usage["provider"] = provider
+            usage["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
+        return result["choices"][0]["message"]["content"]
+    except httpx.RequestError:
+        raise DiagnosisError("llm_unavailable", 502) from None
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise DiagnosisError("llm_invalid_response", 502) from None
+    finally:
+        if owned_client:
+            client.close()
 
 
 class DiagnosisError(Exception):
@@ -180,44 +282,41 @@ def structured_context(context) -> dict:
 def diagnose(metrics, anomaly, *, context=None, query=None, usage=None, client=None,
              llm_config: LLMConfig | None = None) -> Diagnosis:
     usage = usage if usage is not None else {}
-    usage.update(prompt_tokens=0, completion_tokens=0, total_tokens=0, retrieved_ids=[])
+    usage.update(
+        prompt_tokens=0,
+        completion_tokens=0,
+        total_tokens=0,
+        retrieved_ids=[],
+        source_scores={},
+        anonymized_counts={"IP": 0, "MAC": 0, "HOST": 0},
+        latency_ms=0.0,
+    )
     anonymizer = Anonymizer()
+    safe_ctx = structured_context(context)
     data = anonymizer.anonymize({
-        "context": structured_context(context),
+        "context": safe_ctx,
         "metrics": [Metric.model_validate(m).model_dump() for m in metrics],
         "anomaly": Anomaly.model_validate(anomaly).model_dump(),
     })
+    usage["anonymized_counts"] = anonymizer.counts()
+    usage["cisco_commands"] = suggest_cisco_commands(
+        metrics,
+        pi3_class=usage.get("predicted_class"),
+        interface=safe_ctx.get("interface"),
+    )
     # Explicit query is used for out-of-domain evals; untrusted alias never enters retrieval.
     search = anonymizer.text(query) if query is not None else metric_query(metrics)
-    sources = retrieve(search)
+    scored = retrieve_with_scores(search)
+    sources = [source for source, _ in scored]
     usage["retrieved_ids"] = [source.id for source in sources]
+    usage["source_scores"] = {source.id: score for source, score in scored}
     if not sources:
         return refusal()
-    base_url, model, key = resolve_llm_config(llm_config)
-    headers = {"Authorization": f"Bearer {key}"}
-    payload = {"model": model, "max_tokens": MAX_TOKENS, "temperature": 0.1,
-               "response_format": {"type": "json_object"},
-               "messages": [{"role": "system", "content": SYSTEM_PROMPT},
-                            {"role": "user", "content": json.dumps({"telemetry_data": data,
-                             "sources": [source.model_dump() for source in sources]}, ensure_ascii=False)}]}
-    if model.startswith("openai/gpt-oss-"):
-        payload["reasoning_effort"] = "low"
-    owned_client = client is None
-    client = client if client is not None else httpx.Client()
-    try:
-        verify_model(client, headers, model, base_url=base_url, use_global_cache=owned_client)
-        response = client.post(f"{base_url}/chat/completions", headers=headers,
-                               json=payload, timeout=TIMEOUT_SECONDS)
-        check_status(response)
-        result = response.json()
-        for name in ("prompt_tokens", "completion_tokens", "total_tokens"):
-            usage[name] = int(result.get("usage", {}).get(name, 0))
-        content = result["choices"][0]["message"]["content"]
-        return validate_completion(content, sources, anonymizer)
-    except httpx.RequestError:
-        raise DiagnosisError("llm_unavailable", 502) from None
-    except (ValueError, KeyError, IndexError, TypeError):
-        raise DiagnosisError("llm_invalid_response", 502) from None
-    finally:
-        if owned_client:
-            client.close()
+    content = call_llm_json(
+        SYSTEM_PROMPT,
+        {"telemetry_data": data, "sources": [source.model_dump() for source in sources]},
+        client=client,
+        llm_config=llm_config,
+        usage=usage,
+    )
+    return validate_completion(content, sources, anonymizer)

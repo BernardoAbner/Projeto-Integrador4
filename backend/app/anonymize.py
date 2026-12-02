@@ -50,3 +50,11 @@ class Anonymizer:
     def restore(self, text: str) -> str:
         reverse = {marker: original for original, marker in self.mapping.items()}
         return re.sub(r"\b(?:IP|MAC|HOST)_\d+\b", lambda m: reverse.get(m[0], m[0]), text)
+
+    def counts(self) -> dict[str, int]:
+        """Retorna apenas a contagem por tipo de marcador anonimizado (sem expor valores)."""
+        return {
+            "IP": self.counters.get("IP", 0),
+            "MAC": self.counters.get("MAC", 0),
+            "HOST": self.counters.get("HOST", 0),
+        }

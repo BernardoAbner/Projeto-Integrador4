@@ -1,0 +1,26 @@
+{
+  "doc": "Cisco IOS — Comandos CLI de Diagnóstico Somente Leitura (Catalyst)",
+  "url": "https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9200/software/release/17-9/command_reference/b_179_9200_cr.html",
+  "sections": [
+    {
+      "id": "cisco-cli-interfaces",
+      "section": "show interfaces / show interfaces counters errors",
+      "excerpt": "Síntese em português: em switches Cisco IOS/Catalyst, 'show interfaces <porta>' e 'show interfaces counters errors' exibem estado administrativo/operacional, velocidade, modo duplex, erros CRC/FCS, input errors, runts, giants, output drops e taxa de utilização em 5 minutos sem alterar a configuração do equipamento."
+    },
+    {
+      "id": "cisco-cli-logging-errdisable",
+      "section": "show logging / show interface status err-disabled",
+      "excerpt": "Síntese em português: 'show logging' permite correlacionar timestamps de mensagens %LINK-3-UPDOWN e %LINEPROTO-5-UPDOWN (link flapping ou mau contato físico) com eventos de STP ou segurança de porta. 'show interface status err-disabled' identifica portas desabilitadas automaticamente por bpduguard, storm-control ou link-flap."
+    },
+    {
+      "id": "cisco-cli-stp-storm",
+      "section": "show spanning-tree / show storm-control",
+      "excerpt": "Síntese em português: diante de tempestade de broadcast (broadcast storm) ou suspeita de loop em Camada 2, 'show spanning-tree detail' verifica mudanças de topologia (TCN) e portas bloqueadas, enquanto 'show storm-control broadcast' exibe limiares configurados e estado de supressão na interface."
+    },
+    {
+      "id": "cisco-cli-mac-cdp",
+      "section": "show mac address-table / show cdp neighbors",
+      "excerpt": "Síntese em português: 'show mac address-table interface <porta>' auxilia a identificar MAC flapping (mesmo endereço alternando entre portas, indício de loop L2) e 'show cdp neighbors detail' confirma qual equipamento vizinho está conectado à extremidade oposta do enlace."
+    }
+  ]
+}

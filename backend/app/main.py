@@ -9,9 +9,16 @@ from fastapi.responses import JSONResponse
 from app.models import (
     DiagnoseRequest,
     DiagnoseResponse,
+    EnrichedDiagnoseResponse,
     ErrorResponse,
     Scenario,
     SnmpDiagnoseRequest,
+    TransparencyMeta,
+    TriggerConfirmRequest,
+    TriggerCreateRequest,
+    TriggerProposeRequest,
+    TriggerTranslateRequest,
+    TriggerUpdateRequest,
 )
 from app.scenarios import (
     SCENARIOS,
@@ -22,8 +29,17 @@ from app.scenarios import (
     snmp_rows_to_metrics,
 )
 from app.detector import initialize_detector, load_pi3_model
-from app.diagnose import DiagnosisError
+from app.diagnose import DiagnosisError, suggest_cisco_commands
 from app.pipeline import run_pipeline
+from app.triggers import (
+    confirm_proposal,
+    create_trigger,
+    delete_trigger,
+    list_triggers,
+    propose_trigger_action,
+    translate_trigger,
+    update_trigger,
+)
 
 APP_VERSION = "0.3.0"
 DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
@@ -130,3 +146,133 @@ def diagnose_snmp(payload: SnmpDiagnoseRequest):
     if payload.interface:
         context["interface"] = payload.interface
     return run_pipeline(metrics, snmp_rows=raw_rows, context=context or None)
+
+
+@app.post(
+    "/api/diagnose/cisco", response_model=EnrichedDiagnoseResponse,
+    responses={status: {"model": ErrorResponse} for status in (422, 429, 502)},
+)
+def diagnose_cisco(payload: DiagnoseRequest):
+    """Versão C3 enriquecida: inclui CLI Cisco read-only, detalhes de ML e metadados de Transparência."""
+    usage: dict = {}
+    if is_pi3_scenario(payload.scenario_id):
+        metrics, snmp_rows = load_pi3_scenario(payload.scenario_id)
+        base = run_pipeline(metrics, snmp_rows=snmp_rows, usage=usage)
+    elif payload.scenario_id in SCENARIOS:
+        metrics = emulate_metrics(payload.scenario_id)
+        base = run_pipeline(metrics, usage=usage)
+    else:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "invalid_scenario",
+                "fields": {"scenario_id": "Cenário desconhecido."},
+            },
+        )
+    cisco_cmds = usage.get("cisco_commands") or (
+        suggest_cisco_commands(base.metrics, pi3_class=usage.get("predicted_class"))
+        if base.anomaly.detected
+        else []
+    )
+    transparency = TransparencyMeta(
+        model=usage.get("model"),
+        provider=usage.get("provider", "groq"),
+        prompt_tokens=usage.get("prompt_tokens", 0),
+        completion_tokens=usage.get("completion_tokens", 0),
+        total_tokens=usage.get("total_tokens", 0),
+        latency_ms=usage.get("latency_ms", 0.0),
+        anonymized_counts=usage.get("anonymized_counts", {"IP": 0, "MAC": 0, "HOST": 0}),
+        source_scores=usage.get("source_scores", {}),
+    )
+    ml_details = {
+        "predicted_class": usage.get("predicted_class"),
+        "rule_alerts": usage.get("rule_alerts", []),
+    }
+    return EnrichedDiagnoseResponse(
+        metrics=base.metrics,
+        anomaly=base.anomaly,
+        diagnosis=base.diagnosis,
+        cisco_commands=cisco_cmds,
+        ml_details=ml_details,
+        transparency=transparency,
+    )
+
+
+@app.get("/api/triggers")
+def get_triggers(category: str | None = None, status: str | None = None):
+    return list_triggers(category=category, status=status)
+
+
+@app.post("/api/triggers", status_code=201)
+def add_trigger(payload: TriggerCreateRequest):
+    try:
+        return create_trigger(payload.model_dump())
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_expression", "fields": {"expression": str(exc)}},
+        )
+
+
+@app.patch("/api/triggers/{trigger_id}")
+def patch_trigger(trigger_id: str, payload: TriggerUpdateRequest):
+    try:
+        updated = update_trigger(
+            trigger_id,
+            status=payload.status,
+            silence_minutes=payload.silence_minutes,
+            reason=payload.reason,
+            expression=payload.expression,
+        )
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_expression", "fields": {"expression": str(exc)}},
+        )
+    if updated is None:
+        return JSONResponse(
+            status_code=404,
+            content={"error": "trigger_not_found", "fields": {"trigger_id": "Trigger não encontrada."}},
+        )
+    return updated
+
+
+@app.delete("/api/triggers/{trigger_id}")
+def remove_trigger(trigger_id: str):
+    if not delete_trigger(trigger_id):
+        return JSONResponse(
+            status_code=404,
+            content={"error": "trigger_not_found", "fields": {"trigger_id": "Trigger não encontrada."}},
+        )
+    return {"deleted": True, "trigger_id": trigger_id}
+
+
+@app.post("/api/triggers/translate")
+def api_translate_trigger(payload: TriggerTranslateRequest):
+    try:
+        return translate_trigger(
+            payload.expression,
+            recovery_expression=payload.recovery_expression,
+            trigger_name=payload.trigger_name,
+        )
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_expression", "fields": {"expression": str(exc)}},
+        )
+
+
+@app.post("/api/triggers/propose")
+def api_propose_trigger(payload: TriggerProposeRequest):
+    return propose_trigger_action(payload.instruction)
+
+
+@app.post("/api/triggers/confirm")
+def api_confirm_trigger(payload: TriggerConfirmRequest):
+    result = confirm_proposal(payload.proposal_id)
+    if result is None:
+        return JSONResponse(
+            status_code=404,
+            content={"error": "proposal_not_found", "fields": {"proposal_id": "Proposta inexistente ou já aplicada."}},
+        )
+    return result

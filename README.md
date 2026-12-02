@@ -1,8 +1,16 @@
 # Rede Clara — Assistente de Diagnóstico de Redes
 
-Protótipo C2 do Projeto Integrador IV. Uma aplicação local que emula métricas SNMP,
-detecta anomalias com IsolationForest e pede ao Groq uma hipótese de falha em português,
-apoiada em trechos de manuais públicos recuperados por TF-IDF.
+Aplicação do Projeto Integrador IV (FAESA 2026/2) para observabilidade e diagnóstico assistido por IA de redes corporativas/industriais (foco em switches Cisco IOS + Zabbix).
+
+## Documentação e Rastreabilidade
+
+- **Roteiro de entregas e commits da C3 (para avaliação):** [`docs/ROTEIRO_C3.md`](docs/ROTEIRO_C3.md)
+- **Plano técnico e divisão de tarefas C3:** [`docs/Plano_Divisao_C3_Rede_Clara.md`](docs/Plano_Divisao_C3_Rede_Clara.md) ([`.docx`](docs/Plano_Divisao_C3_Rede_Clara.docx))
+- **Backlog e Roadmap:** [`docs/BACKLOG.md`](docs/BACKLOG.md)
+- **PRD e contrato da API:** [`docs/PRD.md`](docs/PRD.md)
+- **Relatório C1:** [`docs/Relatorio_C1_Projeto_Integrador.pdf`](docs/Relatorio_C1_Projeto_Integrador.pdf)
+- **Validação e Eval:** [`docs/VALIDACAO.md`](docs/VALIDACAO.md) · [`evals/resultados.md`](evals/resultados.md)
+- **Registro de prompts de IA (Seção 11 do Edital):** [`docs/prompts/`](docs/prompts/)
 
 ## Executar
 

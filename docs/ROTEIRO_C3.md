@@ -2,7 +2,7 @@
 
 Este documento foi criado para facilitar o acompanhamento e a auditoria da evolução do projeto **Rede Clara** (Projeto Integrador IV — FAESA 2026/2) entre o Protótipo C2 e o **MVP C3 (entrega 04/12/2026)**.
 
-> **Como ler os commits deste repositório:** cada commit da C3 referencia explicitamente o código da etapa correspondente (ex.: `feat(c3): [C3-B1] ...`) e o prompt utilizado fica registrado em `infra-rede-main/docs/prompts/` (Seção 11 do Edital).
+> **Como ler os commits deste repositório:** cada commit da C3 referencia explicitamente o código da etapa correspondente (ex.: `feat(c3): [C3-B1] ...`) e o prompt utilizado fica registrado em `docs/prompts/` (Seção 11 do Edital).
 
 ---
 
@@ -10,7 +10,7 @@ Este documento foi criado para facilitar o acompanhamento e a auditoria da evolu
 
 | ID | Bloco | Responsável | Etapa | Prompt | Status |
 |---|---|---|---|---|---|
-| [`C3-B1`](#c3-b1) | Bloco 1 | Bernardo | Base Técnica, `/health`, CORS, cache `verify_model`, `LLMConfig` e Backlog | [`2026-12-02-C3-ETAPA-1.md`](infra-rede-main/docs/prompts/2026-12-02-C3-ETAPA-1.md) | Concluída |
+| [`C3-B1`](#c3-b1) | Bloco 1 | Bernardo | Base Técnica, `/health`, CORS, cache `verify_model`, `LLMConfig` e Backlog | [`2026-12-02-C3-ETAPA-1.md`](prompts/2026-12-02-C3-ETAPA-1.md) | Concluída |
 | [`C3-B2`](#c3-b2) | Bloco 1 | Bernardo | Integração real do Modelo de ML do PI III (`model_rf.pkl`, 15 features SNMP) | `2026-12-02-C3-ETAPA-2.md` | Pendente |
 | [`C3-B3`](#c3-b3) | Bloco 1 | Bernardo | Especialização Cisco IOS + Catálogo, Tradutor e CRUD de Triggers Zabbix | `2026-12-02-C3-ETAPA-3.md` | Pendente |
 | [`C3-B4`](#c3-b4) | Bloco 1 | Bernardo | Parque Cisco Simulado (Dados Sujos) + Tool Calling (1 LLM) + Chat Operacional | `2026-12-02-C3-ETAPA-4.md` | Pendente |

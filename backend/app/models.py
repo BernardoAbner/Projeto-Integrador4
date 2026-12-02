@@ -104,6 +104,8 @@ class EnrichedDiagnoseResponse(DiagnoseResponse):
 class TriggerCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=3, max_length=200)
+    trigger_type: Literal["normal", "discovery_prototype"] | None = None
+    discovery_rule: str | None = None
     expression: str = Field(min_length=5, max_length=1000)
     recovery_expression: str = ""
     severity: Literal["info", "warning", "average", "high", "disaster"] = "warning"
@@ -136,3 +138,9 @@ class TriggerProposeRequest(BaseModel):
 class TriggerConfirmRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     proposal_id: str = Field(min_length=4, max_length=64)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=2, max_length=800)
+    window_hours: int = Field(default=24, ge=1, le=48)

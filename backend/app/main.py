@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.models import (
+    ChatRequest,
     DiagnoseRequest,
     DiagnoseResponse,
     EnrichedDiagnoseResponse,
@@ -28,10 +29,13 @@ from app.scenarios import (
     load_pi3_scenario,
     snmp_rows_to_metrics,
 )
+from app.chat import run_operational_chat
 from app.detector import initialize_detector, load_pi3_model
 from app.diagnose import DiagnosisError, suggest_cisco_commands
 from app.pipeline import run_pipeline
+from app.telemetry import get_telemetry_provider
 from app.triggers import (
+    CISCO_DISCOVERY_RULES,
     confirm_proposal,
     create_trigger,
     delete_trigger,
@@ -276,3 +280,31 @@ def api_confirm_trigger(payload: TriggerConfirmRequest):
             content={"error": "proposal_not_found", "fields": {"proposal_id": "Proposta inexistente ou já aplicada."}},
         )
     return result
+
+
+@app.get("/api/triggers/discovery-rules")
+def api_discovery_rules():
+    return CISCO_DISCOVERY_RULES
+
+
+@app.get("/api/fleet/switches")
+def api_list_switches():
+    provider = get_telemetry_provider()
+    return {"provider": provider.provider_name, "switches": provider.list_switches()}
+
+
+@app.get("/api/fleet/switches/{target}/health")
+def api_switch_health(target: str, window_hours: int = 24):
+    provider = get_telemetry_provider()
+    health = provider.get_switch_health(target, window_hours=window_hours)
+    if health is None:
+        return JSONResponse(
+            status_code=404,
+            content={"error": "switch_not_found", "fields": {"target": "Switch não encontrado."}},
+        )
+    return health
+
+
+@app.post("/api/chat")
+def api_chat(payload: ChatRequest):
+    return run_operational_chat(payload.message, window_hours=payload.window_hours)

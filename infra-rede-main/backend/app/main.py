@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
+import os
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.models import DiagnoseRequest, DiagnoseResponse, ErrorResponse, Scenario
@@ -9,6 +11,14 @@ from app.scenarios import SCENARIOS, emulate_metrics
 from app.detector import initialize_detector
 from app.diagnose import DiagnosisError
 from app.pipeline import run_pipeline
+
+APP_VERSION = "0.3.0"
+DEFAULT_CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
+
+
+def _cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS)
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
 @asynccontextmanager
@@ -18,9 +28,25 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Assistente de Diagnóstico de Redes",
-    description="Métricas emuladas, detecção IsolationForest e diagnóstico com RAG/Groq.",
+    title="Rede Clara — Assistente de Diagnóstico de Redes",
+    version=APP_VERSION,
+    description="Observabilidade e diagnóstico Cisco IOS com ML, RAG e Groq.",
     lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Content-Type",
+        "Authorization",
+        "X-LLM-Provider",
+        "X-LLM-Model",
+        "X-LLM-Api-Key",
+        "X-Webhook-Token",
+    ],
 )
 
 
@@ -38,6 +64,18 @@ async def validation_error(_request: Request, exc: RequestValidationError):
     return JSONResponse(
         status_code=422, content={"error": "validation_error", "fields": fields},
     )
+
+
+@app.get("/health")
+def health():
+    initialize_detector()
+    return {
+        "status": "ok",
+        "service": "rede-clara",
+        "version": APP_VERSION,
+        "detector_ready": True,
+        "llm_configured": bool(os.getenv("GROQ_API_KEY")),
+    }
 
 
 @app.get("/api/scenarios", response_model=list[Scenario])

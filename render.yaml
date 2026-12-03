@@ -29,7 +29,4 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: BACKEND_URL
-        fromService:
-          type: web
-          name: wisenet-ai-backend
-          property: host
+        value: https://wisenet-ai-backend.onrender.com

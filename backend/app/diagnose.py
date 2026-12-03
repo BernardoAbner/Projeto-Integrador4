@@ -58,7 +58,7 @@ LLM_PROVIDER_ALLOWLIST: dict[str, dict] = {
         "label": "Google Gemini (Endpoint OpenAI)",
         "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
         "default_model": "gemini-2.5-flash",
-        "suggested_models": ["gemini-2.5-flash", "gemini-2.5-pro"],
+        "suggested_models": ["gemini-2.5-flash", "gemini-3.8-flash", "gemini-2.5-flash-lite"],
     },
 }
 

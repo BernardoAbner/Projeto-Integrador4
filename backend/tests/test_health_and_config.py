@@ -39,7 +39,7 @@ def test_health_endpoint_reports_status_and_llm_flag(monkeypatch):
     assert res_no_key.status_code == 200
     body = res_no_key.json()
     assert body["status"] == "ok"
-    assert body["service"] == "rede-clara"
+    assert body["service"] == "wisenet-ai"
     assert body["detector_ready"] is True
     assert body["llm_configured"] is False
 

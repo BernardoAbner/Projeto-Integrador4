@@ -14,7 +14,7 @@ Este documento foi criado para facilitar o acompanhamento e a auditoria da evolu
 | [`C3-B2`](#c3-b2) | Bloco 1 | Bernardo | Integração real do Modelo de ML do PI III (`model_rf.pkl`, 15 features SNMP) | [`2026-12-02-C3-ETAPA-2.md`](prompts/2026-12-02-C3-ETAPA-2.md) | Concluída |
 | [`C3-B3`](#c3-b3) | Bloco 1 | Bernardo | Especialização Cisco IOS + Catálogo, Tradutor e CRUD de Triggers Zabbix | [`2026-12-02-C3-ETAPA-3.md`](prompts/2026-12-02-C3-ETAPA-3.md) | Concluída |
 | [`C3-B4`](#c3-b4) | Bloco 1 | Bernardo | Parque Cisco Simulado (Dados Sujos) + Tool Calling (1 LLM) + Chat Operacional | [`2026-12-02-C3-ETAPA-4.md`](prompts/2026-12-02-C3-ETAPA-4.md) | Concluída |
-| [`C3-B5`](#c3-b5) | Bloco 1 | Bernardo | Painel BI (Visão Geral + Individual por Hostname/IP) + Frontend 4 Abas + Transparência | `2026-12-02-C3-ETAPA-5.md` | Pendente |
+| [`C3-B5`](#c3-b5) | Bloco 1 | Bernardo | Painel BI (Visão Geral + Individual por Hostname/IP) + Notificações + Frontend 4 Abas (WiseNet AI) | [`2026-12-02-C3-ETAPA-5.md`](prompts/2026-12-02-C3-ETAPA-5.md) | Concluída |
 | [`C3-B6`](#c3-b6) | Bloco 1 | Bernardo | Configuração de Deploy em Nuvem + Documentação de Impacto/Governança + README C3 | `2026-12-02-C3-ETAPA-6.md` | Pendente |
 | [`C3-S1`](#c3-s1) | Bloco 2 | Samuel | Regras Preventivas de Mau Contato (Flapping + Portas Críticas) + GitHub Actions CI + `smoke.mjs` | `docs/prompts/` (a registrar) | Aguardando Bloco 1 |
 | [`C3-S2`](#c3-s2) | Bloco 2 | Samuel | Usabilidade Operacional (Copiar/Exportar/Histórico) + Upload CSV/JSON/Log + Eval C3 Ampliado | `docs/prompts/` (a registrar) | Aguardando Bloco 1 |

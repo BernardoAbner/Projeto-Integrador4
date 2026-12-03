@@ -12,6 +12,7 @@ from app.models import (
     DiagnoseResponse,
     EnrichedDiagnoseResponse,
     ErrorResponse,
+    NotificationSendRequest,
     Scenario,
     SnmpDiagnoseRequest,
     TransparencyMeta,
@@ -29,9 +30,11 @@ from app.scenarios import (
     load_pi3_scenario,
     snmp_rows_to_metrics,
 )
+from app.bi import build_bi_summary
 from app.chat import run_operational_chat
 from app.detector import initialize_detector, load_pi3_model
 from app.diagnose import DiagnosisError, suggest_cisco_commands
+from app.notifications import send_notification
 from app.pipeline import run_pipeline
 from app.telemetry import get_telemetry_provider
 from app.triggers import (
@@ -61,9 +64,9 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Rede Clara — Assistente de Diagnóstico de Redes",
+    title="WiseNet AI — Observabilidade e Diagnóstico Cisco IOS",
     version=APP_VERSION,
-    description="Observabilidade e diagnóstico Cisco IOS com ML, RAG e Groq.",
+    description="Observabilidade e diagnóstico Cisco IOS com ML do PI III, RAG, Tool Calling e Zabbix.",
     lifespan=lifespan,
 )
 
@@ -104,7 +107,7 @@ def health():
     initialize_detector()
     return {
         "status": "ok",
-        "service": "rede-clara",
+        "service": "wisenet-ai",
         "version": APP_VERSION,
         "detector_ready": True,
         "pi3_model_ready": load_pi3_model() is not None,
@@ -308,3 +311,33 @@ def api_switch_health(target: str, window_hours: int = 24):
 @app.post("/api/chat")
 def api_chat(payload: ChatRequest):
     return run_operational_chat(payload.message, window_hours=payload.window_hours)
+
+
+@app.get("/api/bi")
+def api_bi(target: str = "all", window_hours: int = 24):
+    summary = build_bi_summary(target=target, window_hours=window_hours)
+    if summary is None:
+        return JSONResponse(
+            status_code=404,
+            content={"error": "switch_not_found", "fields": {"target": "Switch não encontrado no parque."}},
+        )
+    return summary
+
+
+@app.post("/api/notifications/send")
+def api_send_notification(payload: NotificationSendRequest):
+    try:
+        return send_notification(
+            payload.channel,
+            title=payload.title,
+            message=payload.message,
+            severity=payload.severity,
+            webhook_url=payload.webhook_url,
+            telegram_bot_token=payload.telegram_bot_token,
+            telegram_chat_id=payload.telegram_chat_id,
+        )
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_notification_target", "fields": {"target": str(exc)}},
+        )

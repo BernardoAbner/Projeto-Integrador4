@@ -144,3 +144,14 @@ class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=2, max_length=800)
     window_hours: int = Field(default=24, ge=1, le=48)
+
+
+class NotificationSendRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    channel: Literal["telegram", "discord", "slack", "teams"]
+    title: str = Field(min_length=2, max_length=160)
+    message: str = Field(min_length=2, max_length=1200)
+    severity: Literal["info", "warning", "average", "high", "disaster"] = "high"
+    webhook_url: str | None = None
+    telegram_bot_token: str | None = None
+    telegram_chat_id: str | None = None

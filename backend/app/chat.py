@@ -17,6 +17,7 @@ from app.diagnose import (
     record_usage_event,
     resolve_llm_config,
     safe_cisco_cli,
+    strip_json_fences,
     verify_model,
 )
 from app.rag import retrieve_with_scores
@@ -310,7 +311,7 @@ def run_operational_chat(
 
             messages.append({
                 "role": "assistant",
-                "content": assistant_msg.get("content"),
+                "content": assistant_msg.get("content") or "",
                 "tool_calls": tool_calls,
             })
             for call in tool_calls:
@@ -330,7 +331,7 @@ def run_operational_chat(
         if final_content is None:
             raise DiagnosisError("llm_invalid_response", 502)
 
-        parsed = _ChatLLMOutput.model_validate_json(final_content)
+        parsed = _ChatLLMOutput.model_validate_json(strip_json_fences(final_content))
         valid_ids = [sid for sid in dict.fromkeys(parsed.source_ids) if sid in retrieved_sources]
         if parsed.source_ids and len(valid_ids) != len(dict.fromkeys(parsed.source_ids)):
             raise ValueError("unknown citation")

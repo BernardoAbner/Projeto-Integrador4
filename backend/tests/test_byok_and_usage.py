@@ -94,3 +94,29 @@ def test_usage_tracker_records_tokens_without_leaking_key(monkeypatch):
     cleared = client.delete("/api/llm/usage")
     assert cleared.status_code == 200
     assert get_usage_summary()["kpis"]["calls"] == 0
+
+
+def test_gemini_models_prefix_and_json_fences():
+    from app.diagnose import LLMConfig, call_llm_json, strip_json_fences
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "models/gemini-2.5-pro"}, {"id": "models/gemini-2.5-flash"}]})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "```json\n{\"ok\": true}\n```"}}],
+                "usage": {"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
+            },
+        )
+
+    cfg = LLMConfig(
+        provider="gemini",
+        model="gemini-2.5-pro",
+        api_key="AIza-fake-key",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as fake:
+        raw = call_llm_json("sys", {"q": 1}, client=fake, llm_config=cfg)
+    assert raw == '{"ok": true}'
+    assert strip_json_fences("```json\n{\"a\": 1}\n```") == '{"a": 1}'

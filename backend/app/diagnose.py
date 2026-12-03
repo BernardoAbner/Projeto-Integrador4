@@ -182,8 +182,14 @@ def probe_llm_connection(llm_config: LLMConfig | None = None, *, client=None) ->
         response = client.get(f"{base_url}/models", headers=headers, timeout=15)
         check_status(response)
         models_data = response.json().get("data", [])
-        ids = {entry.get("id") for entry in models_data if isinstance(entry, dict)}
-        model_found = (model in ids) if ids else True
+        ids = set()
+        for entry in models_data:
+            if isinstance(entry, dict) and entry.get("id"):
+                mid = str(entry["id"])
+                ids.add(mid)
+                if mid.startswith("models/"):
+                    ids.add(mid.removeprefix("models/"))
+        model_found = (model in ids or model.removeprefix("models/") in ids) if ids else True
         return {
             "ok": True,
             "provider": provider,
@@ -338,7 +344,7 @@ def call_llm_json(
             total_tokens=t_tok,
             latency_ms=elapsed_ms,
         )
-        return result["choices"][0]["message"]["content"]
+        return strip_json_fences(result["choices"][0]["message"]["content"])
     except httpx.RequestError:
         raise DiagnosisError("llm_unavailable", 502) from None
     except (ValueError, KeyError, IndexError, TypeError):
@@ -382,6 +388,15 @@ def _cache_ttl() -> float:
     return max(0.0, float(os.getenv("LLM_MODEL_CACHE_TTL_SECONDS", DEFAULT_MODEL_CACHE_TTL)))
 
 
+def strip_json_fences(raw: str) -> str:
+    """Remove cercas markdown ```json ... ``` que alguns provedores (ex.: Gemini) adicionam."""
+    text = (raw or "").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```$", "", text)
+    return text.strip()
+
+
 def verify_model(client, headers: dict, model: str, *, base_url: str = API_BASE,
                  use_global_cache: bool = True):
     ttl = _cache_ttl()
@@ -393,7 +408,14 @@ def verify_model(client, headers: dict, model: str, *, base_url: str = API_BASE,
         return
     response = client.get(f"{base_url}/models", headers=headers, timeout=TIMEOUT_SECONDS)
     check_status(response)
-    if model not in {entry["id"] for entry in response.json()["data"]}:
+    available_ids: set[str] = set()
+    for entry in response.json().get("data", []):
+        if isinstance(entry, dict) and entry.get("id"):
+            mid = str(entry["id"])
+            available_ids.add(mid)
+            if mid.startswith("models/"):
+                available_ids.add(mid.removeprefix("models/"))
+    if model not in available_ids and model.removeprefix("models/") not in available_ids:
         raise DiagnosisError("llm_unavailable", 502)
     if ttl > 0:
         store[cache_key] = now + ttl

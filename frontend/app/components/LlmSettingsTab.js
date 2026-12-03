@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Icon } from "./Icons";
 import { clearLlmConfig, getLlmHeaders, readLlmConfig, saveLlmConfig } from "../lib/llmHeaders";
 
 const MODULE_LABELS = {
   diagnose: "Diagnóstico Cisco & PI III",
   chat: "Chat Operacional (Tool Calling)",
   trigger_translate: "Tradutor de Triggers",
-  trigger_propose: "Criação / Gestão de Triggers",
+  trigger_propose: "Governança de Triggers",
 };
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v);
@@ -15,17 +16,18 @@ const fmt = (v) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).
 function TokenHistoryChart({ history = [] }) {
   if (!history.length) {
     return (
-      <div className="empty-chart" style={{ minHeight: 190 }}>
-        <h3>Nenhuma chamada registrada ainda nesta sessão</h3>
+      <div className="empty-chart" style={{ minHeight: 195 }}>
+        <Icon name="bi" size={24} className="muted" />
+        <h3 style={{ marginTop: 10 }}>Nenhuma requisição registrada nesta sessão</h3>
         <p>
-          Salve sua API Key ao lado e execute um diagnóstico, chat ou tradução de trigger para ver o gráfico de tokens
-          (entrada vs. saída) em tempo real.
+          Configure sua API Key acima e execute um diagnóstico, consulta no chat ou tradução de trigger para acompanhar
+          a curva de tokens de entrada e saída em tempo real.
         </p>
       </div>
     );
   }
   const maxTotal = Math.max(...history.map((h) => h.total_tokens || 1), 100);
-  const barWidth = Math.max(18, Math.min(44, Math.floor(520 / history.length) - 8));
+  const barWidth = Math.max(18, Math.min(42, Math.floor(520 / history.length) - 8));
   const gap = 8;
   const totalWidth = Math.max(560, history.length * (barWidth + gap) + 70);
 
@@ -36,7 +38,7 @@ function TokenHistoryChart({ history = [] }) {
           const y = 175 - r * 140;
           return (
             <g key={r}>
-              <line x1="50" x2={totalWidth - 15} y1={y} y2={y} stroke="var(--chart-grid)" strokeDasharray="4 4" />
+              <line x1="50" x2={totalWidth - 15} y1={y} y2={y} stroke="var(--chart-grid)" strokeDasharray="3 5" />
               <text x="44" y={y + 4} textAnchor="end">
                 {Math.round(maxTotal * r)}
               </text>
@@ -51,12 +53,12 @@ function TokenHistoryChart({ history = [] }) {
           const yPrompt = 175 - pH;
           return (
             <g key={item.id || idx}>
-              <rect x={x} y={yPrompt} width={barWidth} height={Math.max(1, pH)} fill="var(--blue)" rx="2">
+              <rect x={x} y={yPrompt} width={barWidth} height={Math.max(1, pH)} fill="var(--blue)" rx="2.5">
                 <title>
                   #{idx + 1} {item.module}: {item.prompt_tokens} prompt tokens
                 </title>
               </rect>
-              <rect x={x} y={yComp} width={barWidth} height={Math.max(1, cH)} fill="#28a07a" rx="2">
+              <rect x={x} y={yComp} width={barWidth} height={Math.max(1, cH)} fill="var(--status-ok)" rx="2.5">
                 <title>
                   #{idx + 1} {item.module}: {item.completion_tokens} completion tokens
                 </title>
@@ -75,7 +77,7 @@ function TokenHistoryChart({ history = [] }) {
         </span>
         <span>
           <i className="legend-line green" />
-          Tokens de saída (Resposta)
+          Tokens de saída (Completion)
         </span>
       </figcaption>
     </figure>
@@ -140,7 +142,7 @@ export default function LlmSettingsTab() {
     saveLlmConfig({ provider, model: model.trim(), apiKey: apiKey.trim() });
     setStatusMsg({
       type: "ok",
-      text: `Chave salva na sessão do navegador (${provider} · ${model.trim()}). Todas as abas já estão usando esta configuração!`,
+      text: `Credencial ativada na sessão (${provider} · ${model.trim()}). Todos os módulos já utilizam esta configuração.`,
     });
   }
 
@@ -151,7 +153,7 @@ export default function LlmSettingsTab() {
     setModel(providersMeta.server_default_model || "openai/gpt-oss-120b");
     setStatusMsg({
       type: "ok",
-      text: "Chave da sessão removida. O sistema voltou a usar a configuração padrão do servidor.",
+      text: "Credencial de sessão removida. O console retornou à configuração padrão do servidor.",
     });
   }
 
@@ -175,7 +177,7 @@ export default function LlmSettingsTab() {
       }
       setStatusMsg({
         type: "ok",
-        text: `Conexão validada! Provedor: ${data.provider} · Modelo: ${data.model} (${data.latency_ms} ms · ${data.available_models_count} modelos disponíveis).`,
+        text: `Conexão validada! Provedor: ${data.provider} · Modelo: ${data.model} (${data.latency_ms} ms · ${data.available_models_count} modelos listados).`,
       });
     } catch (err) {
       setStatusMsg({ type: "err", text: err.message });
@@ -195,14 +197,18 @@ export default function LlmSettingsTab() {
 
   return (
     <div className="stack-layout">
-      {/* Banner de status da API Key */}
       <section className="result-panel">
         <div className="panel-heading spread">
-          <div>
-            <h2>Configuração do Agente de IA (API Key / BYOK) & Controle de Tokens</h2>
-            <p className="muted">
-              Cadastre ou troque seu provedor de IA a qualquer momento e monitore o consumo real de tokens em tempo real.
-            </p>
+          <div style={{ display: "flex", gap: 11, alignItems: "center" }}>
+            <span className="section-icon">
+              <Icon name="key" size={16} />
+            </span>
+            <div>
+              <h2>Credenciais do Agente de IA (BYOK) & Governança de Tokens</h2>
+              <p className="muted">
+                Configure sua API Key na sessão do navegador com validação anti-SSRF e audite o custo operacional.
+              </p>
+            </div>
           </div>
           <span
             className={
@@ -210,16 +216,16 @@ export default function LlmSettingsTab() {
             }
           >
             {hasSessionKey
-              ? `Chave da sessão ativa (${provider})`
+              ? `Sessão ativa (${provider})`
               : providersMeta.server_default_configured
                 ? "Chave padrão do servidor ativa"
-                : "Sem chave de API configurada"}
+                : "Sem credencial configurada"}
           </span>
         </div>
 
         <form onSubmit={handleSave} className="llm-form-grid">
           <div>
-            <label htmlFor="llm-provider">Provedor de IA (Allowlist Oficial)</label>
+            <label htmlFor="llm-provider">Provedor Homologado (Allowlist HTTPS)</label>
             <select
               id="llm-provider"
               value={provider}
@@ -227,7 +233,7 @@ export default function LlmSettingsTab() {
             >
               {(providersMeta.providers.length
                 ? providersMeta.providers
-                : [{ id: "groq", label: "GroqCloud (Gratuito / Free Tier)", suggested_models: ["openai/gpt-oss-120b"] }]
+                : [{ id: "groq", label: "GroqCloud (Free Tier / Alta Velocidade)", suggested_models: ["openai/gpt-oss-120b"] }]
               ).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
@@ -237,9 +243,10 @@ export default function LlmSettingsTab() {
           </div>
 
           <div>
-            <label htmlFor="llm-model">Modelo</label>
+            <label htmlFor="llm-model">Identificador do Modelo</label>
             <input
               id="llm-model"
+              className="mono"
               type="text"
               value={model}
               onChange={(e) => setModel(e.target.value)}
@@ -251,8 +258,8 @@ export default function LlmSettingsTab() {
                   <button
                     key={m}
                     type="button"
-                    className="chip-btn"
-                    style={{ padding: "3px 8px" }}
+                    className="chip-btn mono"
+                    style={{ padding: "3px 8px", fontSize: 11 }}
                     onClick={() => setModel(m)}
                   >
                     {m}
@@ -267,31 +274,35 @@ export default function LlmSettingsTab() {
             <div className="key-input-row">
               <input
                 id="llm-key"
+                className="mono"
                 type={showKey ? "text" : "password"}
                 autoComplete="off"
-                placeholder="Cole sua API Key aqui (ex.: gsk_... / sk-...)"
+                placeholder="Cole sua chave de API aqui (ex.: gsk_... / sk-...)"
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
               />
               <button type="button" className="small-btn" onClick={() => setShowKey((s) => !s)}>
-                {showKey ? "Ocultar" : "Mostrar"}
+                <Icon name={showKey ? "eye-off" : "eye"} size={14} />
+                <span>{showKey ? "Ocultar" : "Mostrar"}</span>
               </button>
             </div>
             <p className="muted small-note">
-              Privacidade LGPD: seu token fica apenas no <code>sessionStorage</code> do navegador, nunca é salvo no
-              servidor nem em logs, e só envia requisições para URLs oficiais da allowlist anti-SSRF.
+              Isolamento de segurança: sua credencial permanece exclusivamente no <code>sessionStorage</code> do
+              navegador, jamais é persistida em disco ou logs do backend e só trafega para endpoints da allowlist.
             </p>
           </div>
 
           <div className="btn-row" style={{ gridColumn: "1 / -1", marginTop: 4 }}>
             <button type="submit" className="primary">
-              Salvar token na sessão
+              <Icon name="check" size={14} />
+              <span>Ativar token na sessão</span>
             </button>
             <button type="button" onClick={handleTestConnection} disabled={testing}>
-              {testing ? "Testando conexão…" : "Testar conexão"}
+              <Icon name="activity" size={14} />
+              <span>{testing ? "Validando endpoint…" : "Testar conectividade"}</span>
             </button>
             <button type="button" className="ghost" onClick={handleResetDefault}>
-              Limpar / Usar padrão do servidor
+              Restaurar padrão do servidor
             </button>
           </div>
         </form>
@@ -303,27 +314,26 @@ export default function LlmSettingsTab() {
         )}
       </section>
 
-      {/* Monitoramento e Controle de Uso de Tokens */}
       <div className="kpi-grid">
         <div className="kpi-card">
-          <span>Total de Tokens Consumidos</span>
+          <span>Volume Total de Tokens</span>
           <strong>{fmt(usage.kpis.total_tokens)}</strong>
           <small className="muted">
-            Prompt: {fmt(usage.kpis.prompt_tokens)} · Saída: {fmt(usage.kpis.completion_tokens)}
+            Prompt: {fmt(usage.kpis.prompt_tokens)} · Completion: {fmt(usage.kpis.completion_tokens)}
           </small>
         </div>
         <div className="kpi-card">
-          <span>Chamadas à IA (Sessão)</span>
+          <span>Requisições na Sessão</span>
           <strong>{usage.kpis.calls}</strong>
           <small className="muted">Latência média: {Math.round(usage.kpis.avg_latency_ms)} ms</small>
         </div>
         <div className="kpi-card">
-          <span>Média de Tokens / Chamada</span>
+          <span>Consumo Médio / Requisição</span>
           <strong>{fmt(usage.kpis.avg_tokens_per_call)}</strong>
-          <small className="muted">Baseline otimizado por consolidação Python</small>
+          <small className="muted">Otimizado via pré-consolidação Python</small>
         </div>
         <div className="kpi-card">
-          <span>Uso da Meta Diária ({budgetPct}%)</span>
+          <span>Orçamento Diário ({budgetPct}%)</span>
           <strong className={budgetPct >= 85 ? "text-danger" : budgetPct >= 60 ? "text-warn" : ""}>
             {fmt(usage.kpis.total_tokens)} / {fmt(dailyBudget)}
           </strong>
@@ -340,15 +350,16 @@ export default function LlmSettingsTab() {
         <section className="result-panel">
           <div className="panel-heading spread">
             <div>
-              <h3>Consumo de Tokens por Chamada (Entrada vs. Saída)</h3>
-              <p className="muted">Acompanhamento em tempo real de cada requisição ao agente.</p>
+              <h3>Curva de Consumo por Requisição (Prompt vs. Completion)</h3>
+              <p className="muted">Rastreamento individual das chamadas realizadas ao provedor LLM.</p>
             </div>
             <div className="action-row">
               <button type="button" className="small-btn" onClick={refreshData}>
-                Atualizar
+                <Icon name="refresh" size={12} />
+                <span>Atualizar</span>
               </button>
               <button type="button" className="small-btn danger" onClick={handleClearUsage}>
-                Zerar contadores
+                Zerar sessão
               </button>
             </div>
           </div>
@@ -358,13 +369,13 @@ export default function LlmSettingsTab() {
         <section className="result-panel">
           <div className="panel-heading spread">
             <div>
-              <h3>Tokens por Módulo & Meta de Orçamento</h3>
-              <p className="muted">Veja qual funcionalidade consome mais tokens e ajuste seu limite de alerta.</p>
+              <h3>Distribuição por Módulo & Teto Orçamentário</h3>
+              <p className="muted">Audite o custo relativo de cada módulo operacional e ajuste sua cota diária.</p>
             </div>
           </div>
 
           <div style={{ marginTop: 12, marginBottom: 16 }}>
-            <label htmlFor="budget-input">Meta / Cota Diária de Tokens (referência visual)</label>
+            <label htmlFor="budget-input">Cota Diária de Referência (tokens)</label>
             <input
               id="budget-input"
               type="number"
@@ -388,7 +399,7 @@ export default function LlmSettingsTab() {
                       style={{ width: `${Math.max(8, (mod.total_tokens / maxModTokens) * 100)}%` }}
                     />
                   </div>
-                  <strong>{fmt(mod.total_tokens)}</strong>
+                  <strong className="mono">{fmt(mod.total_tokens)}</strong>
                 </div>
               ))}
             </div>
@@ -400,16 +411,16 @@ export default function LlmSettingsTab() {
 
       {usage.history.length > 0 && (
         <section className="result-panel">
-          <h3>Histórico Recente de Chamadas à IA</h3>
+          <h3>Log de Auditoria de Inferências</h3>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Hora (UTC)</th>
+                  <th>Timestamp (UTC)</th>
                   <th>Módulo</th>
                   <th>Provedor / Modelo</th>
                   <th>Prompt</th>
-                  <th>Saída</th>
+                  <th>Completion</th>
                   <th>Total</th>
                   <th>Latência</th>
                 </tr>
@@ -417,10 +428,10 @@ export default function LlmSettingsTab() {
               <tbody>
                 {[...usage.history].reverse().map((row) => (
                   <tr key={row.id}>
-                    <td>{row.timestamp}</td>
+                    <td className="mono">{row.timestamp}</td>
                     <td>{MODULE_LABELS[row.module] || row.module}</td>
                     <td>
-                      <code>
+                      <code className="expr-code">
                         {row.provider} / {row.model}
                       </code>
                     </td>

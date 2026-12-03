@@ -2,18 +2,21 @@
 
 import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
+import CodeTerminal from "./CodeTerminal";
+import { Icon } from "./Icons";
 import { getLlmHeaders } from "../lib/llmHeaders";
 
 const TRIGGER_ERRORS = {
   llm_rate_limited: "Limite de requisições do provedor de IA atingido. Aguarde alguns segundos e tente novamente.",
-  llm_unavailable: "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key válida e tente novamente.",
+  llm_unavailable:
+    "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key válida na aba 'IA & Tokens' e tente novamente.",
   llm_invalid_response: "O modelo de IA retornou uma resposta que não pôde ser validada. Tente novamente.",
 };
 
 const SUBTABS = [
-  { id: "catalog", label: "Catálogo Cisco IOS" },
-  { id: "manage", label: "Criar / Gerenciar com IA" },
-  { id: "translate", label: "Tradutor Zabbix → Português" },
+  { id: "catalog", label: "Catálogo Cisco IOS", icon: "layers" },
+  { id: "manage", label: "Criar / Gerenciar com IA", icon: "sparkles" },
+  { id: "translate", label: "Tradutor Zabbix → Português", icon: "translate" },
 ];
 
 export default function TriggersTab() {
@@ -155,7 +158,8 @@ export default function TriggersTab() {
               setError("");
             }}
           >
-            {item.label}
+            <Icon name={item.icon} size={14} />
+            <span>{item.label}</span>
             {item.id === "catalog" && <span className="chip">{triggers.length}</span>}
           </button>
         ))}
@@ -175,8 +179,8 @@ export default function TriggersTab() {
             <div>
               <h2>Catálogo de Triggers — Template Oficial Cisco IOS by SNMP ({visible.length})</h2>
               <p className="muted">
-                Triggers Normais e Trigger Prototypes vinculados às regras de descoberta (LLD). Clique em Traduzir para
-                explicar qualquer expressão.
+                Triggers estáticas e Trigger Prototypes vinculados a regras de descoberta (LLD). Selecione Traduzir para
+                inspecionar qualquer expressão.
               </p>
             </div>
             <select
@@ -201,10 +205,10 @@ export default function TriggersTab() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Trigger / Escopo</th>
+                  <th>Trigger / Escopo LLD</th>
                   <th>Severidade</th>
                   <th>Expressão Zabbix</th>
-                  <th>Status</th>
+                  <th>Estado</th>
                   <th>Ações</th>
                 </tr>
               </thead>
@@ -218,8 +222,8 @@ export default function TriggersTab() {
                           <span className="chip">LLD: {t.discovery_rule_name || t.discovery_rule}</span>
                         ) : (
                           <span className="chip">Trigger Normal</span>
-                        )}{" "}
-                        <span className="muted">{t.mib_oid}</span>
+                        )}
+                        <span className="muted mono">{t.mib_oid}</span>
                       </div>
                     </td>
                     <td>
@@ -249,7 +253,8 @@ export default function TriggersTab() {
                             handleTranslate(null, t.expression, t.recovery_expression || "", t.name);
                           }}
                         >
-                          Traduzir
+                          <Icon name="translate" size={12} />
+                          <span>Traduzir</span>
                         </button>
                         <button type="button" className="small-btn" onClick={() => toggleSilence(t)}>
                           {t.status === "silenced" ? "Reativar" : "Silenciar"}
@@ -273,22 +278,20 @@ export default function TriggersTab() {
       {subTab === "manage" && (
         <section className="result-panel">
           <div className="panel-heading">
-            <span className="section-icon" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-              </svg>
+            <span className="section-icon">
+              <Icon name="zap" size={16} />
             </span>
             <div>
-              <h2>Criar, Silenciar ou Remover Triggers em Linguagem Natural</h2>
+              <h2>Governança de Triggers em Linguagem Natural</h2>
               <p className="muted">
-                Escreva em português simples sem precisar decorar macros: o agente decide sozinho se é Trigger Normal ou
-                Regra de Descoberta (LLD) e sempre pede confirmação antes de aplicar.
+                Descreva a regra em português: o agente infere automaticamente escopo Normal vs. Low-Level Discovery
+                (LLD) e submete a proposta para aprovação humana obrigatória.
               </p>
             </div>
           </div>
 
           <form onSubmit={handlePropose} style={{ marginTop: 18 }}>
-            <label htmlFor="nl-trigger">O que você deseja fazer?</label>
+            <label htmlFor="nl-trigger">Instrução operacional</label>
             <textarea
               id="nl-trigger"
               rows={3}
@@ -299,7 +302,8 @@ export default function TriggersTab() {
             />
             <div className="btn-row">
               <button className="primary" type="submit" disabled={proposing || !instruction.trim()}>
-                {proposing ? "Montando proposta…" : "Gerar proposta (revisar antes)"}
+                <Icon name="sparkles" size={14} />
+                <span>{proposing ? "Montando proposta…" : "Gerar proposta para revisão"}</span>
               </button>
               <button
                 type="button"
@@ -317,7 +321,7 @@ export default function TriggersTab() {
                   setInstruction("Silencie a trigger de alta utilização de banda por 2 horas para manutenção")
                 }
               >
-                Exemplo silenciamento
+                Exemplo silenciamento (manutenção)
               </button>
             </div>
           </form>
@@ -330,9 +334,9 @@ export default function TriggersTab() {
 
           {proposal && (
             <div className="proposal-card">
-              <div className="pill-row">
-                <span className="pill anomaly">Aguardando confirmação humana</span>
-                <span className="pill">Ação: {proposal.action.toUpperCase()}</span>
+              <div className="pill-row" style={{ marginBottom: 10 }}>
+                <span className="pill anomaly">Aprovação humana pendente</span>
+                <span className="pill">Operação: {proposal.action.toUpperCase()}</span>
                 {proposal.proposed_trigger && (
                   <span className="pill pi3-pill">
                     {proposal.proposed_trigger.trigger_type === "discovery_prototype"
@@ -342,17 +346,16 @@ export default function TriggersTab() {
                 )}
               </div>
               <p>
-                <strong>Explicação:</strong> {proposal.explanation}
+                <strong>Justificativa técnica:</strong> {proposal.explanation}
               </p>
               <p>
-                <strong>Impacto:</strong> {proposal.impact_summary}
+                <strong>Impacto estimado:</strong> {proposal.impact_summary}
               </p>
               {proposal.proposed_trigger && (
-                <pre>
-                  <code>
-                    {`Nome: ${proposal.proposed_trigger.name}\nExpressão: ${proposal.proposed_trigger.expression}\nRecuperação: ${proposal.proposed_trigger.recovery_expression || "(nenhuma)"}`}
-                  </code>
-                </pre>
+                <CodeTerminal
+                  title="Definição Zabbix 7.0 Proposta"
+                  code={`Nome: ${proposal.proposed_trigger.name}\nExpressão: ${proposal.proposed_trigger.expression}\nRecuperação: ${proposal.proposed_trigger.recovery_expression || "(nenhuma)"}`}
+                />
               )}
               <div className="btn-row">
                 <button
@@ -361,10 +364,11 @@ export default function TriggersTab() {
                   onClick={handleConfirmProposal}
                   disabled={confirming}
                 >
-                  {confirming ? "Aplicando…" : "Confirmar e Aplicar"}
+                  <Icon name="check" size={14} />
+                  <span>{confirming ? "Aplicando…" : "Confirmar e Aplicar no Catálogo"}</span>
                 </button>
                 <button type="button" onClick={() => setProposal(null)} disabled={confirming}>
-                  Descartar
+                  Descartar proposta
                 </button>
               </div>
               <TransparencyCard transparency={proposal.transparency} />
@@ -377,32 +381,34 @@ export default function TriggersTab() {
       {subTab === "translate" && (
         <section className="result-panel">
           <div className="panel-heading">
-            <span className="section-icon" aria-hidden="true">
-              ⇄
+            <span className="section-icon">
+              <Icon name="translate" size={16} />
             </span>
             <div>
-              <h2>Tradutor de Trigger Zabbix → Linguagem Natural</h2>
+              <h2>Tradutor Estrutural Zabbix → Linguagem Natural</h2>
               <p className="muted">
-                Cole qualquer expressão Zabbix (oficial ou customizada) para entender exatamente o que monitora, quando
-                dispara, riscos de falso positivo e comandos Cisco de verificação.
+                Interprete expressões Zabbix complexas com detalhamento de condição de disparo, recuperação, riscos de
+                falso positivo e comandos Cisco IOS correlatos.
               </p>
             </div>
           </div>
 
           <form onSubmit={handleTranslate} style={{ marginTop: 18 }}>
-            <label htmlFor="zbx-expr">Expressão da Trigger</label>
+            <label htmlFor="zbx-expr">Expressão de Problema (Zabbix)</label>
             <textarea
               id="zbx-expr"
+              className="mono"
               rows={3}
               value={exprInput}
               onChange={(e) => setExprInput(e.target.value)}
               disabled={translating}
             />
             <label htmlFor="zbx-rec" style={{ marginTop: 12 }}>
-              Expressão de recuperação (opcional)
+              Expressão de Recuperação (opcional)
             </label>
             <input
               id="zbx-rec"
+              className="mono"
               type="text"
               value={recInput}
               onChange={(e) => setRecInput(e.target.value)}
@@ -410,26 +416,27 @@ export default function TriggersTab() {
             />
             <div className="btn-row" style={{ marginTop: 12 }}>
               <button className="primary" type="submit" disabled={translating || !exprInput.trim()}>
-                {translating ? "Traduzindo…" : "Traduzir trigger"}
+                <Icon name="translate" size={14} />
+                <span>{translating ? "Traduzindo expressão…" : "Traduzir expressão"}</span>
               </button>
             </div>
           </form>
 
           {translation && (
             <div className="translation-box">
-              <h4>{translation.plain_summary}</h4>
+              <h3 style={{ marginBottom: 10 }}>{translation.plain_summary}</h3>
               <p>
-                <strong>Monitora:</strong> {translation.monitors}
+                <strong>Objeto monitorado:</strong> {translation.monitors}
               </p>
               <p>
-                <strong>Quando dispara:</strong> {translation.fire_condition}
+                <strong>Condição de disparo:</strong> {translation.fire_condition}
               </p>
               <p>
-                <strong>Quando resolve:</strong> {translation.recovery_condition}
+                <strong>Condição de recuperação:</strong> {translation.recovery_condition}
               </p>
               {translation.false_positive_risks?.length > 0 && (
-                <div>
-                  <strong>Riscos / cuidados:</strong>
+                <div style={{ marginTop: 10 }}>
+                  <strong>Riscos de falso positivo e recomendações:</strong>
                   <ul>
                     {translation.false_positive_risks.map((r, i) => (
                       <li key={i}>{r}</li>
@@ -438,9 +445,10 @@ export default function TriggersTab() {
                 </div>
               )}
               {translation.cisco_commands?.length > 0 && (
-                <pre>
-                  <code>{translation.cisco_commands.join("\n")}</code>
-                </pre>
+                <CodeTerminal
+                  title="Cisco IOS CLI · Verificação Correlata"
+                  code={translation.cisco_commands.join("\n")}
+                />
               )}
               <TransparencyCard transparency={translation.transparency} />
             </div>

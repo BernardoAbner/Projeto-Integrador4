@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Icon } from "./Icons";
 
 const WISENET_ICON_SVG =
   "data:image/svg+xml;charset=utf-8," +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
-      '<rect width="64" height="64" rx="14" fill="#16485b"/>' +
-      '<path d="M12 20h40M12 44h40M22 20v24M42 20v24" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>' +
-      '<circle cx="22" cy="20" r="6" fill="#67c5e3"/>' +
-      '<circle cx="42" cy="44" r="6" fill="#ff6b6b"/>' +
+      '<rect width="64" height="64" rx="14" fill="#09101f"/>' +
+      '<path d="M12 20h40M12 44h40M22 20v24M42 20v24" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>' +
+      '<circle cx="22" cy="20" r="6" fill="#38bdf8"/>' +
+      '<circle cx="42" cy="44" r="6" fill="#ef4444"/>' +
       "</svg>",
   );
 
@@ -98,14 +99,14 @@ export default function NotificationsModal({
       if (onShowToast) onShowToast(SAMPLE_REAL_ALERT);
       setFeedback({
         type: "ok",
-        text: "Pop-up de teste (caso real simulado) disparado no computador e na interface!",
+        text: "Pop-up de teste (caso real simulado) disparado no sistema operacional e no console NOC!",
       });
     } else {
       setDesktopEnabled(false);
       if (onShowToast) onShowToast(SAMPLE_REAL_ALERT);
       setFeedback({
         type: "err",
-        text: "Permissão do sistema negada no navegador; exibimos a prévia estilizada no canto da tela.",
+        text: "Permissão nativa negada no navegador; exibimos o card NOC simulado no canto inferior direito.",
       });
     }
   }
@@ -147,26 +148,34 @@ export default function NotificationsModal({
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="notify-title">
       <div className="modal-card">
         <div className="panel-heading spread">
-          <div>
-            <h2 id="notify-title">Central de Notificações</h2>
-            <p className="muted">Receba alertas no computador, Telegram, Discord, Slack ou Teams.</p>
+          <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            <span className="section-icon">
+              <Icon name="bell" size={16} />
+            </span>
+            <div>
+              <h2 id="notify-title">Central de Alertas & Integrações NOC</h2>
+              <p className="muted">Configure alertas no desktop, Telegram, Discord, Slack ou Microsoft Teams.</p>
+            </div>
           </div>
-          <button type="button" className="ghost" onClick={onClose} aria-label="Fechar">
-            ✕
+          <button type="button" className="icon-only-btn" onClick={onClose} aria-label="Fechar">
+            <Icon name="close" size={15} />
           </button>
         </div>
 
         <section className="notify-section">
-          <h4>1. Notificação no computador (Pop-up nativo + Card NOC)</h4>
-          <p className="muted">
-            Dispara alerta nativo com o ícone do WiseNet AI e simulação de incidente real em porta crítica. Status:{" "}
+          <h4>1. Alerta Desktop Nativo + Toast Operacional NOC</h4>
+          <p className="muted" style={{ fontSize: 12.5 }}>
+            Emite notificação nativa com identidade WiseNet AI e simulação de incidente real em porta crítica. Status:{" "}
             <strong>{permission === "granted" && desktopEnabled ? "Ativada" : permission}</strong>
           </p>
           <div className="btn-row">
             <button type="button" className="primary" onClick={enableDesktop}>
-              {desktopEnabled && permission === "granted"
-                ? "Testar pop-up (caso real simulado)"
-                : "Ativar e testar no computador"}
+              <Icon name="bell" size={14} />
+              <span>
+                {desktopEnabled && permission === "granted"
+                  ? "Simular incidente real (Teste)"
+                  : "Ativar e testar alerta no computador"}
+              </span>
             </button>
             {desktopEnabled && (
               <button type="button" className="ghost" onClick={() => setDesktopEnabled(false)}>
@@ -177,13 +186,13 @@ export default function NotificationsModal({
         </section>
 
         <form className="notify-section" onSubmit={sendTest}>
-          <h4>2. Canal externo (Telegram ou Webhook)</h4>
-          <label htmlFor="notify-channel">Canal</label>
+          <h4>2. Integração Externa (Telegram ou Webhook HTTPS)</h4>
+          <label htmlFor="notify-channel">Canal de Destino</label>
           <select id="notify-channel" value={channel} onChange={(e) => setChannel(e.target.value)}>
-            <option value="telegram">Telegram (Bot API gratuito)</option>
+            <option value="telegram">Telegram (Bot API oficial)</option>
             <option value="discord">Discord (Webhook oficial)</option>
             <option value="slack">Slack (Incoming Webhook)</option>
-            <option value="teams">Microsoft Teams (Webhook)</option>
+            <option value="teams">Microsoft Teams (Webhook corporativo)</option>
           </select>
 
           {channel === "telegram" ? (
@@ -192,6 +201,7 @@ export default function NotificationsModal({
                 <label htmlFor="tg-token">Bot Token (@BotFather)</label>
                 <input
                   id="tg-token"
+                  className="mono"
                   type="password"
                   placeholder="123456789:ABCdef..."
                   value={telegramToken}
@@ -202,6 +212,7 @@ export default function NotificationsModal({
                 <label htmlFor="tg-chat">Chat ID</label>
                 <input
                   id="tg-chat"
+                  className="mono"
                   type="text"
                   placeholder="-100123456789"
                   value={telegramChatId}
@@ -210,10 +221,11 @@ export default function NotificationsModal({
               </div>
             </div>
           ) : (
-            <div>
-              <label htmlFor="webhook-url">URL do Webhook (somente HTTPS oficial)</label>
+            <div style={{ margin: "10px 0" }}>
+              <label htmlFor="webhook-url">Endpoint Webhook (somente HTTPS homologado)</label>
               <input
                 id="webhook-url"
+                className="mono"
                 type="url"
                 placeholder={
                   channel === "discord"
@@ -228,7 +240,9 @@ export default function NotificationsModal({
             </div>
           )}
 
-          <label htmlFor="notify-sev">Severidade mínima para alertas</label>
+          <label htmlFor="notify-sev" style={{ marginTop: 10 }}>
+            Limiar de Severidade
+          </label>
           <select id="notify-sev" value={minSeverity} onChange={(e) => setMinSeverity(e.target.value)}>
             <option value="warning">Warning ou superior</option>
             <option value="high">High / Crítico (recomendado)</option>
@@ -236,15 +250,17 @@ export default function NotificationsModal({
           </select>
 
           <p className="muted small-note">
-            Segurança: tokens e URLs ficam apenas na sessão do navegador e passam por allowlist anti-SSRF no backend.
+            Proteção anti-SSRF ativa: credenciais e webhooks ficam restritos ao <code>sessionStorage</code> e são
+            validados contra domínios oficiais no backend.
           </p>
 
           <div className="btn-row">
             <button type="button" onClick={saveLocal}>
-              Salvar na sessão
+              Salvar preferências
             </button>
             <button className="primary" type="submit" disabled={sending}>
-              {sending ? "Enviando…" : "Enviar alerta de teste"}
+              <Icon name="send" size={13} />
+              <span>{sending ? "Disparando…" : "Disparar alerta de teste"}</span>
             </button>
           </div>
         </form>

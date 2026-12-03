@@ -7,89 +7,15 @@ import TriggersTab from "./components/TriggersTab";
 import BiTab from "./components/BiTab";
 import LlmSettingsTab from "./components/LlmSettingsTab";
 import NotificationsModal from "./components/NotificationsModal";
+import { BrandMark, Icon } from "./components/Icons";
 import { readLlmConfig } from "./lib/llmHeaders";
-
-function NavIcon({ name }) {
-  const props = {
-    width: 17,
-    height: 17,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.9,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": "true",
-  };
-  if (name === "diagnose") {
-    return (
-      <svg {...props}>
-        <path d="M3 12h4l3-7 4 14 3-7h4" />
-      </svg>
-    );
-  }
-  if (name === "chat") {
-    return (
-      <svg {...props}>
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      </svg>
-    );
-  }
-  if (name === "triggers") {
-    return (
-      <svg {...props}>
-        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-      </svg>
-    );
-  }
-  if (name === "bi") {
-    return (
-      <svg {...props}>
-        <rect x="3" y="12" width="4" height="9" rx="1" />
-        <rect x="10" y="7" width="4" height="14" rx="1" />
-        <rect x="17" y="3" width="4" height="18" rx="1" />
-      </svg>
-    );
-  }
-  if (name === "llm") {
-    return (
-      <svg {...props}>
-        <circle cx="8" cy="15" r="4" />
-        <path d="M11 12l9-9" />
-        <path d="M16 7l3 3" />
-        <path d="M18 5l2 2" />
-      </svg>
-    );
-  }
-  if (name === "bell") {
-    return (
-      <svg {...props}>
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-      </svg>
-    );
-  }
-  if (name === "moon") {
-    return (
-      <svg {...props}>
-        <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...props}>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-    </svg>
-  );
-}
 
 const TABS = [
   { id: "diagnose", label: "Diagnóstico Cisco & PI III", desc: "Análise de cenários + ML PI III" },
   { id: "chat", label: "Chat Operacional", desc: "Consulta por switch/IP e janela" },
   { id: "triggers", label: "Triggers Cisco (Zabbix)", desc: "Catálogo, IA e tradutor LLD" },
-  { id: "bi", label: "Painel BI", desc: "Visão geral e individual" },
-  { id: "llm", label: "IA & Tokens (API Key)", desc: "Token do agente e consumo" },
+  { id: "bi", label: "Painel BI", desc: "Visão executiva e cross-filter" },
+  { id: "llm", label: "IA & Tokens (API Key)", desc: "Credenciais BYOK e telemetria" },
 ];
 
 export default function Home() {
@@ -98,7 +24,7 @@ export default function Home() {
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [desktopEnabled, setDesktopEnabled] = useState(false);
   const [criticalCount, setCriticalCount] = useState(0);
-  const [theme, setTheme] = useState("light");
+  const [theme, setTheme] = useState("dark");
   const [toastAlert, setToastAlert] = useState(null);
   const [llmReady, setLlmReady] = useState(false);
 
@@ -113,10 +39,9 @@ export default function Home() {
     }
     try {
       const savedTheme = localStorage.getItem("wisenet_theme");
-      if (savedTheme === "dark" || savedTheme === "light") {
-        setTheme(savedTheme);
-        document.documentElement.dataset.theme = savedTheme;
-      }
+      const initialTheme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
+      setTheme(initialTheme);
+      document.documentElement.dataset.theme = initialTheme;
     } catch {
       // Ignora localStorage indisponível
     }
@@ -163,6 +88,8 @@ export default function Home() {
     setNotifyOpen(false);
   }
 
+  const currentTabMeta = TABS.find((t) => t.id === activeTab) || TABS[0];
+
   return (
     <>
       <a className="skip-link" href="#main">
@@ -173,23 +100,24 @@ export default function Home() {
       <aside className="left-sidebar" aria-label="Menu principal">
         <div className="sidebar-brand-row">
           <a className="brand" href="/" aria-label="WiseNet AI, início">
-            <svg viewBox="0 0 32 32" aria-hidden="true">
-              <path d="M5 8h22M5 24h22M10 8v16M22 8v16" stroke="currentColor" strokeWidth="2" />
-              <circle cx="10" cy="8" r="4" fill="currentColor" />
-              <circle cx="22" cy="24" r="4" fill="currentColor" />
-            </svg>
-            WiseNet AI
+            <span className="brand-emblem">
+              <BrandMark size={18} />
+            </span>
+            <span className="brand-meta">
+              <span>WiseNet AI</span>
+              <small>Network Intelligence</small>
+            </span>
           </a>
-          <span className="prototype">MVP C3</span>
+          <span className="prototype">C3</span>
         </div>
 
         <div className="sidebar-env">
           <i />
-          Cisco IOS · Zabbix · PI III
+          <span>Cisco IOS · Zabbix · PI III</span>
         </div>
 
         <div className="sidebar-group">
-          <p className="sidebar-title">Módulos</p>
+          <p className="sidebar-title">Módulos Operacionais</p>
           <nav className="sidebar-nav" role="tablist" aria-orientation="vertical">
             {TABS.map((tab) => (
               <button
@@ -201,7 +129,7 @@ export default function Home() {
                 onClick={() => setActiveTab(tab.id)}
               >
                 <span className="nav-icon">
-                  <NavIcon name={tab.id} />
+                  <Icon name={tab.id} size={15} />
                 </span>
                 <span className="nav-text">
                   <strong>{tab.label}</strong>
@@ -213,7 +141,7 @@ export default function Home() {
         </div>
 
         <div className="sidebar-group sidebar-tools">
-          <p className="sidebar-title">Sistema</p>
+          <p className="sidebar-title">Console & Governança</p>
           <button
             type="button"
             className="sidebar-action"
@@ -221,19 +149,19 @@ export default function Home() {
             aria-label="Abrir central de notificações"
           >
             <span className="sidebar-action-label">
-              <NavIcon name="bell" />
-              Notificações
+              <Icon name="bell" size={15} />
+              <span>Notificações</span>
             </span>
             {criticalCount > 0 && <span className="badge-count">{criticalCount}</span>}
           </button>
           <button type="button" className="sidebar-action" onClick={() => setActiveTab("llm")}>
             <span className="sidebar-action-label">
-              <NavIcon name="llm" />
-              API Key do Agente
+              <Icon name="llm" size={15} />
+              <span>API Key do Agente</span>
             </span>
             <span
               className={`dot-status ${llmReady ? "healthy" : "warning"}`}
-              title={llmReady ? "Ativa" : "Sem chave configurada"}
+              title={llmReady ? "Credencial ativa" : "Sem chave configurada"}
             />
           </button>
           <button
@@ -243,15 +171,66 @@ export default function Home() {
             aria-label={theme === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
           >
             <span className="sidebar-action-label">
-              <NavIcon name={theme === "light" ? "moon" : "sun"} />
-              {theme === "light" ? "Modo escuro" : "Modo claro"}
+              <Icon name={theme === "light" ? "moon" : "sun"} size={15} />
+              <span>{theme === "light" ? "Modo escuro" : "Modo claro"}</span>
             </span>
           </button>
         </div>
       </aside>
 
-      {/* Conteúdo principal com margem à esquerda da sidebar fixa */}
+      {/* Conteúdo principal com barra de contexto compacta + margem da sidebar fixa */}
       <div className="app-shell">
+        <header className="workspace-bar">
+          <div className="workspace-breadcrumb">
+            <span className="crumb-root">WiseNet Console</span>
+            <span className="crumb-sep">/</span>
+            <strong>{currentTabMeta.label}</strong>
+          </div>
+
+          <div className="workspace-status-group">
+            <button
+              type="button"
+              className="status-pill-btn hide-mobile"
+              onClick={() => setActiveTab("bi")}
+              title="Abrir visão geral do parque no Painel BI"
+            >
+              <span className={`dot-status ${criticalCount > 0 ? "critical" : "healthy"}`} />
+              <span>{criticalCount > 0 ? `${criticalCount} switches críticos` : "Parque operacional"}</span>
+            </button>
+
+            <button
+              type="button"
+              className="status-pill-btn"
+              onClick={() => setActiveTab("llm")}
+              title="Gerenciar API Key e monitorar tokens"
+            >
+              <span className={`dot-status ${llmReady ? "healthy" : "warning"}`} />
+              <span>{llmReady ? "IA conectada" : "Configurar API Key"}</span>
+            </button>
+
+            <button
+              type="button"
+              className="icon-only-btn"
+              onClick={() => setNotifyOpen(true)}
+              aria-label="Central de notificações"
+              title="Central de notificações"
+            >
+              <Icon name="bell" size={15} />
+              {criticalCount > 0 && <span className="mini-badge">{criticalCount}</span>}
+            </button>
+
+            <button
+              type="button"
+              className="icon-only-btn"
+              onClick={toggleTheme}
+              aria-label={theme === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
+              title={theme === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
+            >
+              <Icon name={theme === "light" ? "moon" : "sun"} size={15} />
+            </button>
+          </div>
+        </header>
+
         <main id="main" className="app-content">
           <div role="tabpanel">
             {activeTab === "diagnose" && <DiagnoseTab desktopEnabled={desktopEnabled} />}
@@ -261,9 +240,9 @@ export default function Home() {
             {activeTab === "llm" && <LlmSettingsTab />}
           </div>
 
-          <footer>
-            WiseNet AI — Projeto Integrador IV (FAESA 2026/2)
-            <span>Diagnóstico consultivo · LGPD / Anonimização ativa · Comandos somente leitura</span>
+          <footer className="app-footer">
+            <span>WiseNet AI · Enterprise Network Observability (FAESA · Projeto Integrador IV · 2026/2)</span>
+            <span>Diagnóstico consultivo · Anonimização LGPD ativa · CLI somente leitura</span>
           </footer>
         </main>
       </div>
@@ -285,20 +264,20 @@ export default function Home() {
             </div>
             <button
               type="button"
-              className="ghost small-btn"
+              className="icon-only-btn"
               onClick={() => setToastAlert(null)}
               aria-label="Fechar alerta"
             >
-              ✕
+              <Icon name="close" size={14} />
             </button>
           </div>
           <p className="alert-toast-title">{toastAlert.title}</p>
           <p className="alert-toast-body">{toastAlert.body}</p>
           <div className="alert-toast-meta">
-            <span className="chip">
+            <span className="chip mono">
               {toastAlert.hostname} ({toastAlert.ip})
             </span>
-            <span className="chip">Porta {toastAlert.port}</span>
+            <span className="chip mono">Porta {toastAlert.port}</span>
             <span className="chip">{toastAlert.profile}</span>
           </div>
           <div className="action-row">
@@ -313,7 +292,8 @@ export default function Home() {
                 )
               }
             >
-              Investigar no Chat IA
+              <span>Investigar no Chat IA</span>
+              <Icon name="arrow-right" size={13} />
             </button>
             <button
               type="button"

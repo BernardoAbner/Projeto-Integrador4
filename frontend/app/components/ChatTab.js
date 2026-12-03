@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
+import CodeTerminal from "./CodeTerminal";
+import { BrandMark, Icon } from "./Icons";
 import { triggerDesktopNotification } from "./NotificationsModal";
 import { getLlmHeaders } from "../lib/llmHeaders";
 
@@ -14,7 +16,8 @@ const QUICK_BADGES = [
 
 const CHAT_ERRORS = {
   llm_rate_limited: "Limite de requisições do provedor de IA atingido. Aguarde alguns segundos e tente novamente.",
-  llm_unavailable: "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key na aba 'IA & Tokens' e tente novamente.",
+  llm_unavailable:
+    "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key na aba 'IA & Tokens' e tente novamente.",
   llm_invalid_response: "A resposta do agente de IA não passou na validação. Tente reformular a pergunta.",
 };
 
@@ -124,10 +127,12 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
       {/* Barra superior compacta: Janela padrão + Popover de Switches disponíveis + Limpar */}
       <header className="chat-topbar">
         <div className="chat-topbar-left">
-          <div className="chat-avatar">W</div>
+          <div className="chat-avatar">
+            <BrandMark size={17} />
+          </div>
           <div>
-            <h2>Chat Operacional Cisco</h2>
-            <p className="muted">1 LLM com Tool Calling · Coleta e consolidação determinística em Python</p>
+            <h2>Chat Operacional Cisco IOS</h2>
+            <p className="muted">Tool Calling sob demanda · Consolidação determinística de telemetria em Python</p>
           </div>
         </div>
 
@@ -153,13 +158,15 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
               onClick={() => setFleetOpen((v) => !v)}
               aria-expanded={fleetOpen}
             >
-              Switches disponíveis ({switches.length}) ▾
+              <Icon name="server" size={14} />
+              <span>Switches ({switches.length})</span>
+              <Icon name="chevron-down" size={13} />
             </button>
             {fleetOpen && (
               <div className="fleet-popover" role="listbox" aria-label="Switches do parque">
                 <div className="fleet-popover-head">
-                  <strong>Clique para consultar um switch</strong>
-                  <small className="muted">Hostname ou IP</small>
+                  <strong>Inventário do Parque Cisco</strong>
+                  <small className="muted">Hostname · IP</small>
                 </div>
                 <div className="fleet-popover-list">
                   {switches.map((sw) => (
@@ -194,7 +201,7 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
               onClick={() => setMessages([])}
               disabled={loading}
             >
-              Nova conversa
+              Nova sessão
             </button>
           )}
         </div>
@@ -204,13 +211,13 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
       <div className="chat-thread" aria-live="polite">
         {messages.length === 0 ? (
           <div className="chat-empty">
-            <div className="chat-empty-icon" aria-hidden="true">
-              ◈
+            <div className="chat-empty-icon">
+              <Icon name="sparkles" size={22} />
             </div>
-            <h3>Como posso ajudar na sua rede Cisco agora?</h3>
+            <h3>Copiloto Operacional de Redes Cisco</h3>
             <p className="muted">
-              Consulte a saúde de qualquer switch por <strong>hostname ou IP</strong>, verifique portas críticas com
-              flapping ou peça comandos Cisco IOS somente leitura.
+              Inspecione a saúde de qualquer switch por <strong>hostname ou IP</strong>, audite portas críticas com
+              flapping ou solicite procedimentos Cisco IOS somente leitura.
             </p>
             <div className="chat-badges-center">
               {QUICK_BADGES.map((item) => (
@@ -247,11 +254,15 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
             if (msg.role === "error") {
               return (
                 <div key={msg.id} className="msg-row assistant">
-                  <div className="chat-avatar small">W</div>
+                  <div className="chat-avatar small">
+                    <BrandMark size={14} />
+                  </div>
                   <div className="msg-bubble error-bubble" role="alert">
-                    <strong>Não foi possível responder</strong>
+                    <strong>Não foi possível concluir a consulta</strong>
                     <p>{msg.text}</p>
-                    <span className="msg-meta">{msg.time}</span>
+                    <span className="muted" style={{ display: "block", fontSize: 11, marginTop: 6 }}>
+                      {msg.time}
+                    </span>
                   </div>
                 </div>
               );
@@ -262,9 +273,11 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
 
             return (
               <div key={msg.id} className="msg-row assistant">
-                <div className="chat-avatar small">W</div>
+                <div className="chat-avatar small">
+                  <BrandMark size={14} />
+                </div>
                 <div className="msg-bubble assistant">
-                  <div className="pill-row" style={{ marginBottom: 8 }}>
+                  <div className="pill-row" style={{ marginBottom: 10 }}>
                     <span className={`pill sev-${reply.severity}`}>
                       {reply.severity === "critical"
                         ? "Crítico"
@@ -275,11 +288,11 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
                             : "Informativo"}
                     </span>
                     {(reply.tools_used || []).map((t, idx) => (
-                      <span key={idx} className="chip">
-                        tool: {t.tool}
+                      <span key={idx} className="chip mono">
+                        fn:{t.tool}
                       </span>
                     ))}
-                    <span className="muted" style={{ fontSize: 11.5, marginLeft: "auto" }}>
+                    <span className="muted mono" style={{ fontSize: 11, marginLeft: "auto" }}>
                       {msg.time}
                     </span>
                   </div>
@@ -289,7 +302,7 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
                   {swHealth && (
                     <div className="facts-panel">
                       <h4>
-                        Fatos Consolidados — {swHealth.hostname} ({swHealth.ip}) · {swHealth.window_hours}h
+                        Telemetria Consolidada — {swHealth.hostname} ({swHealth.ip}) · Janela {swHealth.window_hours}h
                       </h4>
                       <div className="kpi-grid compact">
                         <div className="kpi-card">
@@ -307,7 +320,7 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
                           <strong>{swHealth.critical_ports_affected}</strong>
                         </div>
                         <div className="kpi-card">
-                          <span>Dados sujos tratados</span>
+                          <span>Saneamento de coleta</span>
                           <strong>
                             {swHealth.data_quality.null_samples} null · {swHealth.data_quality.counter_resets} resets
                           </strong>
@@ -320,7 +333,7 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
                     <div className="chat-detail-grid">
                       {reply.highlights?.length > 0 && (
                         <div>
-                          <h4>Destaques</h4>
+                          <h4>Evidências Relevantes</h4>
                           <ul>
                             {reply.highlights.map((h, i) => (
                               <li key={i}>{h}</li>
@@ -330,7 +343,7 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
                       )}
                       {reply.recommended_actions?.length > 0 && (
                         <div>
-                          <h4>Ações recomendadas</h4>
+                          <h4>Plano de Verificação</h4>
                           <ol>
                             {reply.recommended_actions.map((a, i) => (
                               <li key={i}>{a}</li>
@@ -343,19 +356,17 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
 
                   {reply.cisco_commands?.length > 0 && (
                     <div className="chat-cli-box">
-                      <div className="panel-heading spread">
-                        <h4>Cisco IOS CLI (somente leitura)</h4>
-                        <span className="warning">Revise antes de executar</span>
-                      </div>
-                      <pre>
-                        <code>{reply.cisco_commands.join("\n")}</code>
-                      </pre>
+                      <CodeTerminal
+                        title="Cisco IOS CLI · Somente Leitura"
+                        badge="Revisar antes de executar"
+                        code={reply.cisco_commands.join("\n")}
+                      />
                     </div>
                   )}
 
                   {reply.sources?.length > 0 && (
                     <details className="chat-sources">
-                      <summary>Fontes consultadas no RAG Cisco ({reply.sources.length})</summary>
+                      <summary>Fontes técnicas consultadas no RAG Cisco ({reply.sources.length})</summary>
                       {reply.sources.map((src) => (
                         <div key={src.id} className="chat-source-item">
                           <strong>
@@ -376,14 +387,16 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
 
         {loading && (
           <div className="msg-row assistant">
-            <div className="chat-avatar small">W</div>
+            <div className="chat-avatar small">
+              <BrandMark size={14} />
+            </div>
             <div className="msg-bubble assistant typing-bubble">
               <span className="typing-dots">
                 <i />
                 <i />
                 <i />
               </span>
-              <span className="muted">Consultando telemetria consolidada e manuais Cisco…</span>
+              <span className="muted">Executando tools de telemetria e consultando base Cisco IOS…</span>
             </div>
           </div>
         )}
@@ -421,7 +434,7 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
           <textarea
             aria-label="Mensagem para o Chat Operacional"
             rows={2}
-            placeholder="Pergunte algo... Ex.: Saúde do switch SW-IND-01 nos últimos 2 dias (Enter envia, Shift+Enter quebra linha)"
+            placeholder="Consulte um switch por hostname ou IP... Ex.: Saúde do SW-IND-01 nos últimos 2 dias (Enter envia · Shift+Enter quebra linha)"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -433,7 +446,8 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
             disabled={loading || !message.trim()}
             aria-label="Enviar mensagem"
           >
-            {loading ? "…" : "Enviar ➤"}
+            <span>{loading ? "Consultando…" : "Enviar"}</span>
+            {!loading && <Icon name="send" size={14} />}
           </button>
         </form>
       </footer>

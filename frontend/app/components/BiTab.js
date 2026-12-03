@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "./Icons";
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v);
 
@@ -19,17 +20,19 @@ const ERROR_FILTER_LABELS = {
 
 function StatusDonut({ breakdown = [], activeStatus, onToggleStatus, centerValue, centerLabel }) {
   const total = breakdown.reduce((acc, item) => acc + item.count, 0) || 1;
+  const nonZeroCount = breakdown.filter((b) => b.count > 0).length;
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
-  const colors = { healthy: "#28a07a", warning: "#f2b43b", critical: "#e04d4f" };
+  const colors = { healthy: "#10b981", warning: "#f59e0b", critical: "#ef4444" };
   let offset = 0;
 
   return (
     <div className="donut-wrap">
       <svg viewBox="0 0 148 148" className="donut-svg" role="img" aria-label="Distribuição de status (clique para filtrar)">
-        <circle cx="74" cy="74" r={radius} fill="none" stroke="var(--surface-chip)" strokeWidth="16" />
+        <circle cx="74" cy="74" r={radius} fill="none" stroke="var(--surface-chip)" strokeWidth="14" />
         {breakdown.map((seg) => {
-          const dash = (seg.count / total) * circumference;
+          const rawDash = (seg.count / total) * circumference;
+          const visibleDash = nonZeroCount > 1 && rawDash > 3 ? rawDash - 2 : rawDash;
           const isSelected = activeStatus === seg.key;
           const isDimmed = Boolean(activeStatus && !isSelected);
           const el = (
@@ -40,13 +43,13 @@ function StatusDonut({ breakdown = [], activeStatus, onToggleStatus, centerValue
               r={radius}
               fill="none"
               stroke={colors[seg.key] || "var(--blue)"}
-              strokeWidth={isSelected ? "21" : "16"}
-              strokeDasharray={`${dash} ${circumference - dash}`}
+              strokeWidth={isSelected ? "18" : "14"}
+              strokeDasharray={`${Math.max(0, visibleDash)} ${circumference - Math.max(0, visibleDash)}`}
               strokeDashoffset={-offset}
               transform="rotate(-90 74 74)"
               style={{
                 cursor: seg.count > 0 ? "pointer" : "default",
-                opacity: isDimmed ? 0.3 : 1,
+                opacity: isDimmed ? 0.25 : 1,
                 transition: "opacity .18s ease, stroke-width .18s ease",
               }}
               onClick={() => seg.count > 0 && onToggleStatus(seg.key)}
@@ -56,7 +59,7 @@ function StatusDonut({ breakdown = [], activeStatus, onToggleStatus, centerValue
               </title>
             </circle>
           );
-          offset += dash;
+          offset += rawDash;
           return el;
         })}
         <text x="74" y="71" textAnchor="middle" className="donut-big">
@@ -69,6 +72,7 @@ function StatusDonut({ breakdown = [], activeStatus, onToggleStatus, centerValue
       <div className="donut-legend">
         {breakdown.map((seg) => {
           const isSelected = activeStatus === seg.key;
+          const pct = Math.round((seg.count / total) * 100);
           return (
             <button
               key={seg.key}
@@ -78,15 +82,21 @@ function StatusDonut({ breakdown = [], activeStatus, onToggleStatus, centerValue
               disabled={seg.count === 0}
               title={`Filtrar por ${seg.label}`}
             >
-              <span>
-                <i className={`dot-status ${seg.key}`} /> {seg.label}
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <i className={`dot-status ${seg.key}`} />
+                <span>{seg.label}</span>
               </span>
-              <strong>{seg.count}</strong>
+              <span>
+                <small className="muted" style={{ marginRight: 6 }}>
+                  {pct}%
+                </small>
+                <strong>{seg.count}</strong>
+              </span>
             </button>
           );
         })}
-        <small className="muted" style={{ fontSize: 11 }}>
-          Clique no gráfico ou legenda para filtrar
+        <small className="muted" style={{ fontSize: 10.75, marginTop: 2 }}>
+          Selecione uma fatia para cross-filter
         </small>
       </div>
     </div>
@@ -104,17 +114,23 @@ function TrafficChart({ series = [] }) {
   return (
     <figure className="chart">
       <svg viewBox="0 0 610 186" role="img" aria-label="Série temporal de tráfego em Mbps">
+        <defs>
+          <linearGradient id="biTrafficGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--blue)" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="var(--blue)" stopOpacity="0.0" />
+          </linearGradient>
+        </defs>
         {[0, 0.5, 1].map((r) => (
           <g key={r}>
-            <line x1="48" x2="588" y1={y(maxVal * r)} y2={y(maxVal * r)} stroke="var(--chart-grid)" strokeDasharray="4 4" />
+            <line x1="48" x2="588" y1={y(maxVal * r)} y2={y(maxVal * r)} stroke="var(--chart-grid)" strokeDasharray="3 5" />
             <text x="42" y={y(maxVal * r) + 4} textAnchor="end">
               {Math.round(maxVal * r)}
             </text>
           </g>
         ))}
-        <polygon points={`48,154 ${maxPts} 588,154`} fill="var(--chart-area)" />
-        <polyline points={maxPts} fill="none" stroke="var(--blue)" strokeWidth="2.4" />
-        <polyline points={avgPts} fill="none" stroke="#28a07a" strokeWidth="2" strokeDasharray="5 3" />
+        <polygon points={`48,154 ${maxPts} 588,154`} fill="url(#biTrafficGrad)" />
+        <polyline points={maxPts} fill="none" stroke="var(--blue)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={avgPts} fill="none" stroke="var(--status-ok)" strokeWidth="1.9" strokeDasharray="5 3" strokeLinecap="round" />
         <text x="48" y="175">{series[0].hour_offset}h</text>
         <text x="588" y="175" textAnchor="end">
           Agora
@@ -127,7 +143,7 @@ function TrafficChart({ series = [] }) {
         </span>
         <span>
           <i className="legend-line green" />
-          Média (Mbps)
+          Média horária (Mbps)
         </span>
       </figcaption>
     </figure>
@@ -145,6 +161,12 @@ function HardwareChart({ series = [] }) {
   return (
     <figure className="chart">
       <svg viewBox="0 0 610 186" role="img" aria-label="Série temporal de CPU, Memória e Temperatura">
+        <defs>
+          <linearGradient id="biCpuGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--blue)" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="var(--blue)" stopOpacity="0.0" />
+          </linearGradient>
+        </defs>
         {[0, 50, 80, 100].map((v) => (
           <g key={v}>
             <line
@@ -152,17 +174,18 @@ function HardwareChart({ series = [] }) {
               x2="588"
               y1={y(v)}
               y2={y(v)}
-              stroke={v === 80 ? "rgba(224,77,79,0.45)" : "var(--chart-grid)"}
-              strokeDasharray="4 4"
+              stroke={v === 80 ? "rgba(239,68,68,0.42)" : "var(--chart-grid)"}
+              strokeDasharray="3 5"
             />
             <text x="38" y={y(v) + 4} textAnchor="end">
               {v}
             </text>
           </g>
         ))}
-        <polyline points={cpuPts} fill="none" stroke="var(--blue)" strokeWidth="2.3" />
-        <polyline points={memPts} fill="none" stroke="#8b6be8" strokeWidth="1.9" strokeDasharray="3 3" />
-        <polyline points={tempPts} fill="none" stroke="#e04d4f" strokeWidth="2.2" />
+        <polygon points={`44,154 ${cpuPts} 588,154`} fill="url(#biCpuGrad)" />
+        <polyline points={cpuPts} fill="none" stroke="var(--blue)" strokeWidth="2.15" strokeLinecap="round" strokeLinejoin="round" />
+        <polyline points={memPts} fill="none" stroke="#a855f7" strokeWidth="1.85" strokeDasharray="3 3" strokeLinecap="round" />
+        <polyline points={tempPts} fill="none" stroke="var(--status-crit)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         <text x="44" y="175">{series[0].hour_offset}h</text>
         <text x="588" y="175" textAnchor="end">
           Agora
@@ -204,7 +227,7 @@ function ErrorBreakdownCard({
           type="button"
           className="card-filter-title"
           onClick={onToggleFilter}
-          title="Clique para filtrar o painel por este tipo de erro"
+          title="Clique para filtrar o painel por este tipo de anomalia"
         >
           <h4>{title}</h4>
         </button>
@@ -213,7 +236,8 @@ function ErrorBreakdownCard({
           className={`chip chip-toggle ${active ? "active" : ""}`}
           onClick={onToggleFilter}
         >
-          {active ? "Filtrado ✓" : items.length ? `${items.length} afetado(s)` : "0"}
+          {active && <Icon name="check" size={11} />}
+          <span>{active ? "Filtrado" : items.length ? `${items.length} afetado(s)` : "0"}</span>
         </button>
       </div>
       {items.length ? (
@@ -255,8 +279,8 @@ export default function BiTab({ onInvestigateInChat }) {
   const [searchInput, setSearchInput] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [windowHours, setWindowHours] = useState(24);
-  const [statusFilter, setStatusFilter] = useState(null); // Cross-filter Power BI: healthy | warning | critical
-  const [errorFilter, setErrorFilter] = useState(null); // Cross-filter: crc_errors | out_discards | flapping | broadcast
+  const [statusFilter, setStatusFilter] = useState(null);
+  const [errorFilter, setErrorFilter] = useState(null);
   const [switchesCatalog, setSwitchesCatalog] = useState([]);
   const [bi, setBi] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -336,7 +360,6 @@ export default function BiTab({ onInvestigateInChat }) {
       sw.location.toLowerCase().includes(needle),
   );
 
-  // Aplica Cross-Filtering dinâmico estilo Power BI / Grafana
   const rawErrCharts = bi?.error_charts || {};
 
   function matchesErrorFilterSwitch(sw) {
@@ -388,26 +411,31 @@ export default function BiTab({ onInvestigateInChat }) {
 
   return (
     <div className="stack-layout">
-      {/* Barra de controle de contexto */}
       <section className="result-panel bi-toolbar">
         <div className="panel-heading spread">
-          <div>
-            <h2>
-              {bi?.mode === "switch"
-                ? `BI Individual — ${bi.switch.hostname} (${bi.switch.ip})`
-                : "BI Visão Geral — Parque de Switches Cisco"}
-            </h2>
-            <p className="muted">
-              {bi?.mode === "switch"
-                ? `${bi.switch.model} · ${bi.switch.location} · ${bi.switch.ios_version} · Uptime ${bi.switch.uptime_hours}h`
-                : "Clique em qualquer fatia do gráfico ou card de erro para filtrar todo o painel (cross-filtering)."}
-            </p>
+          <div style={{ display: "flex", gap: 11, alignItems: "center" }}>
+            <span className="section-icon">
+              <Icon name="bi" size={16} />
+            </span>
+            <div>
+              <h2>
+                {bi?.mode === "switch"
+                  ? `Telemetria Individual — ${bi.switch.hostname} (${bi.switch.ip})`
+                  : "Inteligência Operacional (BI) — Parque de Switches Cisco"}
+              </h2>
+              <p className="muted">
+                {bi?.mode === "switch"
+                  ? `${bi.switch.model} · ${bi.switch.location} · ${bi.switch.ios_version} · Uptime ${bi.switch.uptime_hours}h`
+                  : "Selecione qualquer fatia do donut ou card de anomalia para filtrar todo o painel (cross-filtering)."}
+              </p>
+            </div>
           </div>
           <div className="pill-row">
             {bi?.mode === "switch" && (
               <>
                 <button type="button" onClick={() => pickTarget("all", "")}>
-                  ← Voltar para Visão Geral
+                  <Icon name="arrow-left" size={14} />
+                  <span>Visão do Parque</span>
                 </button>
                 <button
                   type="button"
@@ -420,22 +448,23 @@ export default function BiTab({ onInvestigateInChat }) {
                     )
                   }
                 >
-                  Investigar {bi.switch.hostname} no Chat IA
+                  <span>Investigar {bi.switch.hostname} no Chat IA</span>
+                  <Icon name="arrow-right" size={13} />
                 </button>
               </>
             )}
-            <span className="pill">{bi?.collection_mode || "trends"}</span>
+            <span className="pill mono">{bi?.collection_mode || "trends"}</span>
           </div>
         </div>
 
         <form className="bi-controls" onSubmit={applySearch}>
           <div className="bi-search" ref={searchWrapRef}>
-            <label htmlFor="bi-target">Switch (Hostname ou IP)</label>
+            <label htmlFor="bi-target">Escopo (Hostname ou Endereço IP)</label>
             <input
               id="bi-target"
               type="text"
               autoComplete="off"
-              placeholder="Todos os switches (ou digite SW-IND-01 / 10.20.30.1)"
+              placeholder="Parque completo (ou pesquise SW-IND-01 / 10.20.30.1)"
               value={searchInput}
               onFocus={() => setDropdownOpen(true)}
               onChange={(e) => {
@@ -456,9 +485,9 @@ export default function BiTab({ onInvestigateInChat }) {
                   onClick={() => pickTarget("all", "")}
                 >
                   <span className="switch-option-main">
-                    <strong>Visão Geral — Todos os switches ({switchesCatalog.length})</strong>
+                    <strong>Visão Executiva — Todos os switches ({switchesCatalog.length})</strong>
                   </span>
-                  <span className="switch-option-sub">Parque completo</span>
+                  <span className="switch-option-sub">Parque consolidado</span>
                 </button>
                 {filteredDropdownSwitches.length > 0 ? (
                   filteredDropdownSwitches.map((sw) => (
@@ -479,14 +508,14 @@ export default function BiTab({ onInvestigateInChat }) {
                     </button>
                   ))
                 ) : (
-                  <div className="switch-option muted">Nenhum switch encontrado para "{searchInput}".</div>
+                  <div className="switch-option muted">Nenhum ativo encontrado para "{searchInput}".</div>
                 )}
               </div>
             )}
           </div>
 
           <div>
-            <label htmlFor="bi-window">Período</label>
+            <label htmlFor="bi-window">Janela de Observação</label>
             <select
               id="bi-window"
               value={windowHours}
@@ -500,22 +529,27 @@ export default function BiTab({ onInvestigateInChat }) {
 
           <div className="bi-actions">
             <button className="primary" type="submit" disabled={loading}>
-              Aplicar contexto
+              Aplicar escopo
             </button>
           </div>
         </form>
 
         {hasCrossFilter && (
           <div className="active-filters-bar">
-            <span className="muted">Filtro interativo ativo:</span>
+            <span className="muted" style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+              <Icon name="filter" size={12} />
+              <span>Cross-filter ativo:</span>
+            </span>
             {statusFilter && (
               <button type="button" className="pill pi3-pill filter-pill" onClick={() => setStatusFilter(null)}>
-                Status: {STATUS_LABELS[statusFilter]} ✕
+                <span>Status: {STATUS_LABELS[statusFilter]}</span>
+                <Icon name="close" size={11} />
               </button>
             )}
             {errorFilter && (
               <button type="button" className="pill anomaly filter-pill" onClick={() => setErrorFilter(null)}>
-                Erro: {ERROR_FILTER_LABELS[errorFilter]} ✕
+                <span>Anomalia: {ERROR_FILTER_LABELS[errorFilter]}</span>
+                <Icon name="close" size={11} />
               </button>
             )}
             <button
@@ -534,24 +568,23 @@ export default function BiTab({ onInvestigateInChat }) {
 
       {error && (
         <div className="error" role="alert">
-          <strong>Switch não encontrado</strong>
+          <strong>Ativo não localizado</strong>
           <p>{error}</p>
         </div>
       )}
 
       {bi && !loading && (
         <>
-          {/* 6 KPIs executivos e de rede */}
           <div className="kpi-grid kpi-6">
             <div className="kpi-card">
-              <span>{bi.mode === "fleet" ? "Saúde & SLA do Parque" : "Saúde & SLA do Switch"}</span>
+              <span>{bi.mode === "fleet" ? "Health Score do Parque" : "Health Score do Ativo"}</span>
               <strong>
                 {bi.mode === "fleet" ? bi.kpis.avg_health_score : bi.kpis.health_score}/100
               </strong>
-              <small className="muted">Disponibilidade est.: {bi.kpis.availability_pct}%</small>
+              <small className="muted">SLA estimado: {bi.kpis.availability_pct}%</small>
             </div>
             <div className="kpi-card">
-              <span>Tráfego Máx. (Entrada)</span>
+              <span>Throughput Máx. (RX)</span>
               <strong>{fmt(bi.kpis.peak_in_mbps)} Mbps</strong>
               <small className="muted">
                 {bi.mode === "fleet"
@@ -564,46 +597,45 @@ export default function BiTab({ onInvestigateInChat }) {
               <strong className={bi.kpis.total_in_errors > 0 ? "text-danger" : ""}>
                 +{fmt(bi.kpis.total_in_errors)}
               </strong>
-              <small className="muted">Incremento líquido (resets tratados)</small>
+              <small className="muted">Delta líquido pós-resets</small>
             </div>
             <div className="kpi-card">
               <span>Descartes de Saída</span>
               <strong className={bi.kpis.total_out_discards > 0 ? "text-warn" : ""}>
                 +{fmt(bi.kpis.total_out_discards)}
               </strong>
-              <small className="muted">Buffers / congestionamento</small>
+              <small className="muted">Saturação de fila / QoS</small>
             </div>
             <div className="kpi-card">
-              <span>Flapping (up/down)</span>
+              <span>Transições Link Flap</span>
               <strong className={bi.kpis.total_flaps > 0 ? "text-danger" : ""}>
-                {bi.kpis.total_flaps} quedas
+                {bi.kpis.total_flaps} eventos
               </strong>
               <small className="muted">Portas críticas afetadas: {bi.kpis.critical_ports_affected}</small>
             </div>
             <div className="kpi-card">
-              <span>Broadcast & Qualidade</span>
+              <span>Broadcast & Integridade</span>
               <strong>{fmt(bi.kpis.peak_broadcast_pps)} pps</strong>
               <small className="muted">
-                Dados sujos: {bi.kpis.dirty_data_handled.null_samples} null ·{" "}
+                Saneados: {bi.kpis.dirty_data_handled.null_samples} null ·{" "}
                 {bi.kpis.dirty_data_handled.counter_resets} resets
               </small>
             </div>
           </div>
 
-          {/* Grid Principal Balanceado (sem lacuna!): Esquerda = Ranking | Direita = Donut + Alertas + Grid 2x2 de Erros */}
           <div className="bi-main-grid">
             <section className="result-panel">
               <div className="panel-heading spread">
                 <div>
                   <h3>
                     {bi.mode === "fleet"
-                      ? `Ranking Visual de Saúde (${visibleSwitches.length}/${bi.switches.length} switches)`
-                      : `Utilização e Criticidade por Porta (${visiblePorts.length}/${bi.ports.length} portas)`}
+                      ? `Ranking de Saúde Operacional (${visibleSwitches.length}/${bi.switches.length} ativos)`
+                      : `Criticidade e Utilização por Interface (${visiblePorts.length}/${bi.ports.length} portas)`}
                   </h3>
                   <p className="muted">
                     {bi.mode === "fleet"
-                      ? "Clique em qualquer barra para abrir o BI individual do switch."
-                      : "Portas críticas aparecem destacadas · Compare tráfego, flaps e erros."}
+                      ? "Selecione qualquer switch para inspecionar suas interfaces individualmente."
+                      : "Interfaces críticas priorizadas · Compare tráfego, oscilações e descartes."}
                   </p>
                 </div>
               </div>
@@ -617,7 +649,7 @@ export default function BiTab({ onInvestigateInChat }) {
                           type="button"
                           className="rank-bar-btn"
                           onClick={() => pickTarget(sw.hostname, sw.hostname)}
-                          title={`Abrir visão individual de ${sw.hostname} (${sw.ip})`}
+                          title={`Abrir telemetria individual de ${sw.hostname} (${sw.ip})`}
                         >
                           <div className="rank-meta">
                             <span className="rank-host">
@@ -628,7 +660,7 @@ export default function BiTab({ onInvestigateInChat }) {
                             <span className="rank-badges">
                               <small className="muted">{sw.location}</small>
                               {sw.critical_ports_affected > 0 && (
-                                <span className="pill anomaly">{sw.critical_ports_affected} porta crítica</span>
+                                <span className="pill anomaly">{sw.critical_ports_affected} crítica</span>
                               )}
                               <strong>{sw.health_score}/100</strong>
                             </span>
@@ -650,13 +682,13 @@ export default function BiTab({ onInvestigateInChat }) {
                             )
                           }
                         >
-                          Chat IA
+                          <span>Chat IA</span>
                         </button>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="muted empty-result">Nenhum switch corresponde aos filtros selecionados.</p>
+                  <p className="muted empty-result">Nenhum ativo corresponde aos filtros aplicados.</p>
                 )
               ) : visiblePorts.length > 0 ? (
                 <div className="ranking-chart">
@@ -670,12 +702,14 @@ export default function BiTab({ onInvestigateInChat }) {
                           <div className="rank-meta">
                             <span className="rank-host">
                               <i className={`dot-status ${statusClass}`} />
-                              <strong>{p.port}</strong>
-                              <small className="muted">{p.alias}</small>
+                              <strong className="mono">{p.port}</strong>
+                              <small className="muted" style={{ fontFamily: "var(--font-sans)" }}>
+                                {p.alias}
+                              </small>
                               {p.critical && <span className="pill anomaly">CRÍTICA</span>}
                             </span>
                             <span className="rank-badges">
-                              <span className="chip">{p.oper_status.toUpperCase()}</span>
+                              <span className="chip mono">{p.oper_status.toUpperCase()}</span>
                               <span className="chip">{p.stats.flaps_count} flaps</span>
                               <span className="chip">+{p.stats.in_errors_delta} err</span>
                               <strong>
@@ -689,21 +723,24 @@ export default function BiTab({ onInvestigateInChat }) {
                               style={{ width: `${Math.max(5, utilPct)}%` }}
                             />
                           </div>
-                          {p.issues.length > 0 && <small className="text-danger">{p.issues.join(" · ")}</small>}
+                          {p.issues.length > 0 && (
+                            <small className="text-danger" style={{ display: "block", marginTop: 6, fontSize: 11.5 }}>
+                              {p.issues.join(" · ")}
+                            </small>
+                          )}
                         </div>
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <p className="muted empty-result">Nenhuma porta corresponde aos filtros selecionados.</p>
+                <p className="muted empty-result">Nenhuma interface corresponde aos filtros aplicados.</p>
               )}
             </section>
 
-            {/* Coluna direita empilhada: Donut/Alertas + 4 Mini-Gráficos de Erros (preenche 100% da altura!) */}
             <div className="bi-right-stack">
               <section className="result-panel">
-                <h3>{bi.mode === "fleet" ? "Composição de Saúde do Parque" : "Status das Interfaces"}</h3>
+                <h3>{bi.mode === "fleet" ? "Distribuição de Saúde do Parque" : "Estado das Interfaces"}</h3>
                 <StatusDonut
                   breakdown={bi.status_breakdown}
                   activeStatus={statusFilter}
@@ -713,12 +750,12 @@ export default function BiTab({ onInvestigateInChat }) {
                     statusFilter
                       ? STATUS_LABELS[statusFilter]
                       : bi.mode === "fleet"
-                        ? "switches"
+                        ? "ativos"
                         : "portas"
                   }
                 />
                 <div className="alerts-mini">
-                  <h4>Alertas Prioritários Ativos ({visibleAlerts.length})</h4>
+                  <h4>Incidentes Prioritários Ativos ({visibleAlerts.length})</h4>
                   {visibleAlerts.length ? (
                     <ul>
                       {visibleAlerts.slice(0, 5).map((a, idx) => (
@@ -729,8 +766,9 @@ export default function BiTab({ onInvestigateInChat }) {
                             {a.severity}
                           </span>
                           <div>
-                            <strong>{a.hostname}</strong> {a.port ? `(${a.port})` : ""}
-                            <small className="muted" style={{ display: "block" }}>
+                            <strong>{a.hostname}</strong>{" "}
+                            {a.port ? <span className="mono muted">({a.port})</span> : ""}
+                            <small className="muted" style={{ display: "block", marginTop: 1 }}>
                               {a.title}
                             </small>
                           </div>
@@ -738,7 +776,7 @@ export default function BiTab({ onInvestigateInChat }) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="muted small-note">Nenhum alerta ativo para o recorte atual.</p>
+                    <p className="muted small-note">Nenhum incidente ativo para o escopo filtrado.</p>
                   )}
                 </div>
               </section>
@@ -748,7 +786,7 @@ export default function BiTab({ onInvestigateInChat }) {
                   title="Erros CRC / Entrada"
                   unit="err"
                   items={filterErrList(rawErrCharts.crc_errors)}
-                  color="#e04d4f"
+                  color="#ef4444"
                   emptyText="Sem erros CRC no recorte."
                   active={errorFilter === "crc_errors"}
                   onToggleFilter={() => toggleErrorFilter("crc_errors")}
@@ -758,7 +796,7 @@ export default function BiTab({ onInvestigateInChat }) {
                   title="Descartes de Saída"
                   unit="disc"
                   items={filterErrList(rawErrCharts.out_discards)}
-                  color="#f2b43b"
+                  color="#f59e0b"
                   emptyText="Sem descartes de saída."
                   active={errorFilter === "out_discards"}
                   onToggleFilter={() => toggleErrorFilter("out_discards")}
@@ -768,7 +806,7 @@ export default function BiTab({ onInvestigateInChat }) {
                   title="Flapping / Mau Contato"
                   unit="flaps"
                   items={filterErrList(rawErrCharts.flapping)}
-                  color="#c84b9d"
+                  color="#ec4899"
                   emptyText="Sem flapping no recorte."
                   active={errorFilter === "flapping"}
                   onToggleFilter={() => toggleErrorFilter("flapping")}
@@ -778,7 +816,7 @@ export default function BiTab({ onInvestigateInChat }) {
                   title="Picos de Broadcast"
                   unit="pps"
                   items={filterErrList(rawErrCharts.broadcast)}
-                  color="#2356bd"
+                  color="#3b82f6"
                   emptyText="Sem picos de broadcast."
                   active={errorFilter === "broadcast"}
                   onToggleFilter={() => toggleErrorFilter("broadcast")}
@@ -788,14 +826,13 @@ export default function BiTab({ onInvestigateInChat }) {
             </div>
           </div>
 
-          {/* Linha Inferior: 2 Gráficos Temporais lado a lado */}
           <div className="two-col-grid">
             <section className="result-panel">
-              <h3>Tráfego de Entrada ({bi.window_hours}h · Mbps)</h3>
+              <h3>Curva de Tráfego de Entrada ({bi.window_hours}h · Mbps)</h3>
               <TrafficChart series={bi.traffic_series} />
             </section>
             <section className="result-panel">
-              <h3>Saúde de Hardware — CPU, Memória e Temperatura ({bi.window_hours}h)</h3>
+              <h3>Telemetria de Hardware — CPU, Memória e Temperatura ({bi.window_hours}h)</h3>
               <HardwareChart series={bi.trend_series} />
             </section>
           </div>

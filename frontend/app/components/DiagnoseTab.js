@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
+import CodeTerminal from "./CodeTerminal";
+import { Icon } from "./Icons";
 import { triggerDesktopNotification } from "./NotificationsModal";
 import { getLlmHeaders } from "../lib/llmHeaders";
 
 const ERRORS = {
-  llm_rate_limited: "O limite de requisições do provedor de IA foi atingido. Aguarde um momento ou troque o provedor/chave configurada e tente novamente.",
-  llm_unavailable: "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key válida no servidor e tente novamente.",
+  llm_rate_limited:
+    "O limite de requisições do provedor de IA foi atingido. Aguarde um momento ou troque o provedor/chave configurada e tente novamente.",
+  llm_unavailable:
+    "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key válida na aba 'IA & Tokens' e tente novamente.",
   llm_invalid_response: "O modelo de IA retornou uma resposta que não pôde ser validada. Tente gerar o diagnóstico novamente.",
   invalid_scenario: "Este cenário não está disponível. Recarregue a lista de cenários.",
   validation_error: "Não foi possível validar o cenário escolhido. Recarregue a página.",
@@ -39,49 +43,65 @@ function Chart({ result, series }) {
   const metrics = result.metrics;
   const values = metrics.map((m) => (series === "oper_status" ? Number(m.oper_status === "up") : m[series]));
   const max = Math.max(...values, 1);
-  const x = (i) => 55 + (i / Math.max(metrics.length - 1, 1)) * 680;
-  const y = (v) => 218 - (v / max) * 180;
+  const x = (i) => 56 + (i / Math.max(metrics.length - 1, 1)) * 680;
+  const y = (v) => 216 - (v / max) * 178;
   const points = metrics.map((_, i) => `${x(i)},${y(values[i])}`).join(" ");
   const anomalies = new Set(result.anomaly.points);
 
   return (
     <figure className="chart">
-      <svg viewBox="0 0 760 265" role="img" aria-labelledby="chart-title chart-description">
+      <svg viewBox="0 0 760 262" role="img" aria-labelledby="chart-title chart-description">
         <title id="chart-title">{SERIES[series][0]} ao longo da coleta</title>
         <desc id="chart-description">
           {metrics.length} amostras. Marcadores vermelhos indicam pontos anômalos. Valor máximo: {fmt(max)}{" "}
           {SERIES[series][1]}.
         </desc>
+        <defs>
+          <linearGradient id="diagAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--blue)" stopOpacity="0.26" />
+            <stop offset="100%" stopColor="var(--blue)" stopOpacity="0.0" />
+          </linearGradient>
+        </defs>
         {[0, 0.5, 1].map((ratio) => (
           <g key={ratio}>
             <line
-              x1="55"
-              x2="735"
+              x1="56"
+              x2="736"
               y1={y(max * ratio)}
               y2={y(max * ratio)}
               stroke="var(--chart-grid)"
-              strokeDasharray="4 5"
+              strokeDasharray="3 5"
             />
-            <text x="44" y={y(max * ratio) + 4} textAnchor="end">
+            <text x="46" y={y(max * ratio) + 4} textAnchor="end">
               {fmt(max * ratio)}
             </text>
           </g>
         ))}
-        <polygon points={`55,218 ${points} 735,218`} fill="var(--chart-area)" />
-        <polyline points={points} fill="none" stroke="var(--blue)" strokeWidth="2.5" strokeLinejoin="round" />
+        <polygon points={`56,216 ${points} 736,216`} fill="url(#diagAreaGrad)" />
+        <polyline
+          points={points}
+          fill="none"
+          stroke="var(--blue)"
+          strokeWidth="2.25"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
         {metrics.map(
           (m, i) =>
             anomalies.has(i) && (
-              <circle key={i} cx={x(i)} cy={y(values[i])} r="4" fill="#bc393b">
-                <title>
-                  Amostra {m.t}: {fmt(values[i])} — anomalia
-                </title>
-              </circle>
+              <g key={i}>
+                <circle cx={x(i)} cy={y(values[i])} r="7" fill="rgba(239, 68, 68, 0.22)" />
+                <circle cx={x(i)} cy={y(values[i])} r="3.6" fill="var(--status-crit)">
+                  <title>
+                    Amostra {m.t}s: {fmt(values[i])} — anomalia detectada
+                  </title>
+                </circle>
+              </g>
             ),
         )}
         {[0, Math.floor((metrics.length - 1) / 2), metrics.length - 1].map((i) => (
-          <text key={i} x={x(i)} y="246" textAnchor="middle">
-            {metrics[i].t} s
+          <text key={i} x={x(i)} y="244" textAnchor="middle">
+            {metrics[i].t}s
           </text>
         ))}
       </svg>
@@ -92,9 +112,9 @@ function Chart({ result, series }) {
         </span>
         <span>
           <i className="legend-dot" />
-          Ponto anômalo ({result.anomaly.points.length})
+          Pontos anômalos ({result.anomaly.points.length})
         </span>
-        <span>Máximo: {fmt(max)}</span>
+        <span>Pico observado: {fmt(max)}</span>
       </figcaption>
     </figure>
   );
@@ -105,7 +125,7 @@ function DiagnosisResult({ result }) {
   if (!diagnosis) {
     return (
       <>
-        <div className="notice">Nenhuma anomalia detectada. A consulta à IA não foi necessária.</div>
+        <div className="notice">Nenhuma anomalia detectada na janela analisada. A consulta ao agente de IA foi dispensada.</div>
         <TransparencyCard transparency={transparency} />
       </>
     );
@@ -113,7 +133,7 @@ function DiagnosisResult({ result }) {
   if (diagnosis.refused) {
     return (
       <section className="notice" role="status">
-        <h3>Base insuficiente para concluir</h3>
+        <h3>Base documental insuficiente para conclusão segura</h3>
         <p>{diagnosis.summary}</p>
         <p>{diagnosis.probable_cause}</p>
       </section>
@@ -130,14 +150,14 @@ function DiagnosisResult({ result }) {
           )}
         </div>
         <h3>{diagnosis.summary}</h3>
-        <p className="muted">Sugestão consultiva de diagnóstico Cisco IOS. Confirme os indícios antes de intervir.</p>
+        <p className="muted">Diagnóstico consultivo para infraestrutura Cisco IOS. Valide os indicadores antes de intervir.</p>
       </div>
 
       <div className="diagnosis-grid">
         <section>
           <h4>Causa provável</h4>
           <p>{diagnosis.probable_cause}</p>
-          <h4>Próximos passos</h4>
+          <h4 style={{ marginTop: 16 }}>Plano de ação recomendado</h4>
           <ol>
             {diagnosis.steps.map((step, i) => (
               <li key={i}>{step}</li>
@@ -145,7 +165,7 @@ function DiagnosisResult({ result }) {
           </ol>
         </section>
         <section className="sources">
-          <h4>Fontes consultadas (RAG local)</h4>
+          <h4>Fontes técnicas validadas (RAG local)</h4>
           {diagnosis.sources.length ? (
             diagnosis.sources.map((source) => (
               <details key={source.id}>
@@ -154,7 +174,7 @@ function DiagnosisResult({ result }) {
                   <span>{source.section}</span>
                 </summary>
                 <blockquote>{source.excerpt}</blockquote>
-                <small>Referência: {source.id}</small>
+                <small>Ref: {source.id}</small>
               </details>
             ))
           ) : (
@@ -165,24 +185,26 @@ function DiagnosisResult({ result }) {
 
       {cisco_commands.length > 0 && (
         <section className="script">
-          <div>
-            <h4>Verificação Cisco IOS CLI (somente leitura)</h4>
-            <span className="warning">Revise antes de executar</span>
-          </div>
-          <p>Comandos read-only validados por allowlist para execução manual no switch Cisco.</p>
-          <pre tabIndex="0" aria-label="Comandos CLI Cisco IOS">
-            <code>{cisco_commands.join("\n")}</code>
-          </pre>
+          <CodeTerminal
+            title="Cisco IOS CLI · Somente Leitura (Allowlist)"
+            badge="Revisão humana obrigatória"
+            code={cisco_commands.join("\n")}
+            ariaLabel="Comandos CLI Cisco IOS"
+          />
         </section>
       )}
 
       {diagnosis.powershell && (
         <details className="script-optional">
           <summary>Complemento opcional: verificação em host Windows (PowerShell)</summary>
-          <p>Execute manualmente em um host Windows para isolar a ponta cliente. Este assistente apenas exibe o script.</p>
-          <pre tabIndex="0" aria-label="Script PowerShell">
-            <code>{diagnosis.powershell}</code>
-          </pre>
+          <p className="muted" style={{ margin: "8px 0" }}>
+            Execute manualmente em uma estação cliente para isolar a camada de acesso.
+          </p>
+          <CodeTerminal
+            title="PowerShell · Diagnóstico de Host"
+            code={diagnosis.powershell}
+            ariaLabel="Script PowerShell"
+          />
         </details>
       )}
 
@@ -269,14 +291,14 @@ export default function DiagnoseTab({ desktopEnabled }) {
     <div className="workspace">
       <aside className="scenario-panel">
         <div className="panel-heading">
-          <span className="section-icon" aria-hidden="true">
-            ⌘
+          <span className="section-icon">
+            <Icon name="sliders" size={16} />
           </span>
-          <h2>Cenário de rede</h2>
+          <h2>Cenário Operacional</h2>
         </div>
-        <p>Escolha uma falha Cisco IOS ou amostras reais SNMP do modelo de ML do PI III.</p>
+        <p>Selecione um incidente Cisco IOS ou uma janela real SNMP classificada pelo modelo do PI III.</p>
         <form onSubmit={handleDiagnose}>
-          <label htmlFor="scenario">Falha / Dataset SNMP</label>
+          <label htmlFor="scenario">Incidente / Dataset SNMP</label>
           <select
             id="scenario"
             value={selected}
@@ -315,23 +337,27 @@ export default function DiagnoseTab({ desktopEnabled }) {
             {scenario?.description || "Os cenários serão carregados do servidor."}
           </p>
           <div className="device">
-            <span className="device-icon" aria-hidden="true">
-              ▤
+            <span className="device-icon">
+              <Icon name="server" size={17} />
             </span>
             <div>
               <strong>{selected.startsWith("pi3_") ? "Switch Industrial (PI III)" : "Switch Cisco Catalyst"}</strong>
-              <span>{selected.startsWith("pi3_") ? "15 features SNMP RMON/IF-MIB" : "Porta 1 Gbps · Cisco IOS"}</span>
+              <span>{selected.startsWith("pi3_") ? "15 features SNMP RMON/IF-MIB" : "Gi1/0 · 1 Gbps · Cisco IOS"}</span>
             </div>
           </div>
           <button className="primary" disabled={loading || loadingList || !selected}>
-            {loading ? "Analisando telemetria…" : "Gerar diagnóstico"}
+            <Icon name="activity" size={15} />
+            <span>{loading ? "Analisando telemetria…" : "Executar diagnóstico"}</span>
           </button>
         </form>
         <div className="privacy">
-          <h3>Privacidade e Segurança</h3>
+          <h3>
+            <Icon name="shield" size={14} />
+            <span>Governança e Privacidade LGPD</span>
+          </h3>
           <p>
-            Identificadores são anonimizados antes da consulta à IA, citações são validadas localmente e nenhum comando é
-            executado automaticamente.
+            Endereços IP, MAC e hostnames são anonimizados antes do envio ao LLM, citações são auditadas localmente e
+            comandos passam por allowlist somente leitura.
           </p>
         </div>
         {/* Ponto de extensão Bloco 2 (#6): Upload CSV/JSON, Copiar/Exportar Chamado e Histórico */}
@@ -341,19 +367,19 @@ export default function DiagnoseTab({ desktopEnabled }) {
         <section className="telemetry" aria-busy={loading}>
           <div className="panel-heading spread">
             <div>
-              <h2>Telemetria da interface</h2>
-              <p className="muted">Janela de 60 amostras com marcação automática de anomalias.</p>
+              <h2>Telemetria da Interface</h2>
+              <p className="muted">Janela temporal de 60 amostras com detecção híbrida de anomalias.</p>
             </div>
             {result && (
               <span className={result.anomaly.detected ? "pill anomaly" : "pill"}>
-                {result.anomaly.detected ? "Anomalia detectada" : "Sem anomalia"}
+                {result.anomaly.detected ? "Anomalia detectada" : "Operação nominal"}
               </span>
             )}
           </div>
           {result ? (
             <>
               <div className="chart-controls">
-                <label htmlFor="metric">Métrica exibida</label>
+                <label htmlFor="metric">Série exibida</label>
                 <select id="metric" value={series} onChange={(e) => setSeries(e.target.value)}>
                   {Object.entries(SERIES).map(([key, [name]]) => (
                     <option key={key} value={key}>
@@ -365,34 +391,37 @@ export default function DiagnoseTab({ desktopEnabled }) {
               <Chart result={result} series={series} />
               <div className="detection">
                 <span>
-                  Origem:{" "}
+                  Motor de detecção:{" "}
                   <strong>
                     {result.anomaly.source === "pi3"
-                      ? "Modelo do PI III (Random Forest · 99,99%)"
-                      : "Fallback emulado (Isolation Forest)"}
+                      ? "Modelo Supervisionado PI III (Random Forest · 99,99%)"
+                      : "Fallback Não Supervisionado (Isolation Forest)"}
                   </strong>
                 </span>
                 <span>
-                  Score de anomalia: <strong>{fmt(result.anomaly.score)}</strong>
+                  Score de anomalia: <strong className="mono">{fmt(result.anomaly.score)}</strong>
                 </span>
               </div>
             </>
           ) : (
             <div className="empty-chart">
               <svg viewBox="0 0 360 88" aria-hidden="true">
-                <path d="M0 68H360M0 36H360M0 4H360" stroke="#dce5eb" strokeDasharray="4 5" />
+                <path d="M0 70H360M0 38H360M0 6H360" stroke="var(--chart-grid)" strokeDasharray="3 5" />
                 <path
-                  d="M0 61L30 60 45 48 65 53 80 47 110 52 130 24 150 49 185 45 215 51 240 17 260 44 290 47 315 38 335 43 360 40"
+                  d="M0 61L30 60 45 48 65 53 80 47 110 52 130 22 150 49 185 45 215 51 240 16 260 44 290 47 315 38 335 43 360 40"
                   fill="none"
-                  stroke="#a6bacd"
+                  stroke="var(--blue)"
+                  strokeOpacity="0.55"
                   strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
               </svg>
-              <h3>{loading ? "Buscando os sinais da falha" : "A investigação começa aqui"}</h3>
+              <h3>{loading ? "Inspecionando séries temporais…" : "Pronto para inspeção telemétrica"}</h3>
               <p>
                 {loading
-                  ? "Executando detecção de anomalias e recuperação documental Cisco IOS."
-                  : "Escolha um cenário Cisco ou PI III e gere o diagnóstico para visualizar métricas e fontes."}
+                  ? "Executando classificador de anomalias e recuperação documental Cisco IOS."
+                  : "Selecione um cenário à esquerda e execute o diagnóstico para inspecionar curvas, anomalias e evidências."}
               </p>
             </div>
           )}
@@ -400,21 +429,25 @@ export default function DiagnoseTab({ desktopEnabled }) {
 
         <section className="result-panel" aria-busy={loading}>
           <div className="panel-heading">
-            <span className="section-icon" aria-hidden="true">
-              ✧
+            <span className="section-icon">
+              <Icon name="sparkles" size={16} />
             </span>
-            <h2>Diagnóstico assistido por IA</h2>
+            <div>
+              <h2>Laudo Técnico Assistido por IA</h2>
+              <p className="muted">Síntese de causa raiz, comandos de verificação e rastreabilidade RAG.</p>
+            </div>
           </div>
           <div role="status" aria-live="polite">
-            {loading && <p className="loading-message">Análise em andamento. Isso pode levar alguns segundos.</p>}
+            {loading && <p className="loading-message">Consolidando evidências e consultando base Cisco IOS…</p>}
           </div>
           {error && (
             <div className="error" role="alert">
-              <strong>Não foi possível concluir</strong>
+              <strong>Falha na execução do diagnóstico</strong>
               <p>{error}</p>
               {!scenarios.length && (
-                <button type="button" onClick={loadScenarios}>
-                  Tentar carregar cenários
+                <button type="button" style={{ marginTop: 8 }} onClick={loadScenarios}>
+                  <Icon name="refresh" size={14} />
+                  <span>Recarregar cenários</span>
                 </button>
               )}
             </div>
@@ -425,7 +458,8 @@ export default function DiagnoseTab({ desktopEnabled }) {
             !loading &&
             !error && (
               <p className="muted empty-result">
-                O resumo da falha, comandos Cisco IOS read-only, fontes e transparência da IA aparecerão aqui.
+                O laudo estruturado com causa provável, comandos Cisco IOS read-only, fontes documentais e auditoria de
+                tokens será exibido aqui após a execução.
               </p>
             )
           )}

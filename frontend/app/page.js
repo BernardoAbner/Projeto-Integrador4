@@ -5,13 +5,16 @@ import DiagnoseTab from "./components/DiagnoseTab";
 import ChatTab from "./components/ChatTab";
 import TriggersTab from "./components/TriggersTab";
 import BiTab from "./components/BiTab";
+import LlmSettingsTab from "./components/LlmSettingsTab";
 import NotificationsModal from "./components/NotificationsModal";
+import { readLlmConfig } from "./lib/llmHeaders";
 
 const TABS = [
   { id: "diagnose", label: "Diagnóstico Cisco & PI III", desc: "Análise de cenários + ML PI III", icon: "⌘" },
   { id: "chat", label: "Chat Operacional", desc: "Consulta por switch/IP e janela", icon: "◈" },
   { id: "triggers", label: "Triggers Cisco (Zabbix)", desc: "Catálogo, IA e tradutor LLD", icon: "⚡" },
   { id: "bi", label: "Painel BI", desc: "Visão geral e individual", icon: "◔" },
+  { id: "llm", label: "IA & Tokens (API Key)", desc: "Token do agente e consumo", icon: "🔑" },
 ];
 
 export default function Home() {
@@ -22,8 +25,17 @@ export default function Home() {
   const [criticalCount, setCriticalCount] = useState(0);
   const [theme, setTheme] = useState("light");
   const [toastAlert, setToastAlert] = useState(null);
+  const [llmReady, setLlmReady] = useState(false);
 
   useEffect(() => {
+    function syncLlmStatus(serverConfigured = null) {
+      const hasLocal = Boolean(readLlmConfig().apiKey?.trim());
+      if (serverConfigured !== null) {
+        setLlmReady(hasLocal || serverConfigured);
+      } else if (hasLocal) {
+        setLlmReady(true);
+      }
+    }
     try {
       const savedTheme = localStorage.getItem("wisenet_theme");
       if (savedTheme === "dark" || savedTheme === "light") {
@@ -39,6 +51,19 @@ export default function Home() {
         if (data?.kpis) setCriticalCount(data.kpis.critical_count || 0);
       })
       .catch(() => {});
+    fetch("/api/llm/providers")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => syncLlmStatus(Boolean(data?.server_default_configured)))
+      .catch(() => syncLlmStatus(false));
+
+    const onUpdate = () => {
+      fetch("/api/llm/providers")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => syncLlmStatus(Boolean(data?.server_default_configured)))
+        .catch(() => syncLlmStatus(false));
+    };
+    window.addEventListener("wisenet-llm-updated", onUpdate);
+    return () => window.removeEventListener("wisenet-llm-updated", onUpdate);
   }, []);
 
   function toggleTheme() {
@@ -106,6 +131,7 @@ export default function Home() {
             {activeTab === "chat" && <ChatTab initialQuery={chatSeed} desktopEnabled={desktopEnabled} />}
             {activeTab === "triggers" && <TriggersTab />}
             {activeTab === "bi" && <BiTab onInvestigateInChat={investigateInChat} />}
+            {activeTab === "llm" && <LlmSettingsTab />}
           </div>
 
           <footer>
@@ -154,12 +180,19 @@ export default function Home() {
             <button
               type="button"
               className="sidebar-action"
+              onClick={() => setActiveTab("llm")}
+            >
+              <span>API Key do Agente</span>
+              <span className={`dot-status ${llmReady ? "healthy" : "warning"}`} title={llmReady ? "Ativa" : "Sem chave"} />
+            </button>
+            <button
+              type="button"
+              className="sidebar-action"
               onClick={toggleTheme}
               aria-label={theme === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
             >
               <span>{theme === "light" ? "🌙 Modo escuro" : "☀ Modo claro"}</span>
             </button>
-            {/* Ponto de extensão Bloco 2 (#7): Botão "Configurar LLM" (BYOK) */}
           </div>
         </aside>
       </div>

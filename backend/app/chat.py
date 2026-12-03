@@ -14,6 +14,7 @@ from app.diagnose import (
     MAX_TOKENS,
     TIMEOUT_SECONDS,
     check_status,
+    record_usage_event,
     resolve_llm_config,
     safe_cisco_cli,
     verify_model,
@@ -335,6 +336,15 @@ def run_operational_chat(
             raise ValueError("unknown citation")
 
         latency_ms = round((time.perf_counter() - started) * 1000, 1)
+        record_usage_event(
+            module="chat",
+            provider=provider_name,
+            model=model,
+            prompt_tokens=total_prompt,
+            completion_tokens=total_completion,
+            total_tokens=total_tokens,
+            latency_ms=latency_ms,
+        )
         return {
             "answer": anonymizer.restore(parsed.answer),
             "severity": parsed.severity if parsed.severity in {"healthy", "warning", "critical", "info"} else "info",

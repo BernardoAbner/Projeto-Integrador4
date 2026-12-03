@@ -33,7 +33,16 @@ from app.scenarios import (
 from app.bi import build_bi_summary
 from app.chat import run_operational_chat
 from app.detector import initialize_detector, load_pi3_model
-from app.diagnose import DiagnosisError, suggest_cisco_commands
+from app.diagnose import (
+    DEFAULT_MODEL,
+    LLM_PROVIDER_ALLOWLIST,
+    DiagnosisError,
+    clear_usage_log,
+    get_usage_summary,
+    llm_config_from_headers,
+    probe_llm_connection,
+    suggest_cisco_commands,
+)
 from app.notifications import send_notification
 from app.pipeline import run_pipeline
 from app.telemetry import get_telemetry_provider
@@ -120,14 +129,27 @@ def list_scenarios(include_pi3: bool = False):
     return list_all_scenarios(include_pi3=include_pi3)
 
 
+def _extract_llm_config(request: Request):
+    """Lê headers BYOK opcionais validando pela allowlist oficial contra SSRF."""
+    return llm_config_from_headers(
+        provider=request.headers.get("X-LLM-Provider"),
+        model=request.headers.get("X-LLM-Model"),
+        api_key=request.headers.get("X-LLM-Api-Key"),
+    )
+
+
 @app.post(
     "/api/diagnose", response_model=DiagnoseResponse,
     responses={status: {"model": ErrorResponse} for status in (422, 429, 502)},
 )
-def diagnose(payload: DiagnoseRequest):
+def diagnose(payload: DiagnoseRequest, request: Request):
+    try:
+        llm_config = _extract_llm_config(request)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"error": "invalid_llm_provider", "fields": {"provider": str(exc)}})
     if is_pi3_scenario(payload.scenario_id):
         metrics, snmp_rows = load_pi3_scenario(payload.scenario_id)
-        return run_pipeline(metrics, snmp_rows=snmp_rows)
+        return run_pipeline(metrics, snmp_rows=snmp_rows, llm_config=llm_config)
     if payload.scenario_id not in SCENARIOS:
         return JSONResponse(
             status_code=422,
@@ -136,15 +158,19 @@ def diagnose(payload: DiagnoseRequest):
                 "fields": {"scenario_id": "Cenário desconhecido."},
             },
         )
-    return run_pipeline(emulate_metrics(payload.scenario_id))
+    return run_pipeline(emulate_metrics(payload.scenario_id), llm_config=llm_config)
 
 
 @app.post(
     "/api/diagnose/snmp", response_model=DiagnoseResponse,
     responses={status: {"model": ErrorResponse} for status in (422, 429, 502)},
 )
-def diagnose_snmp(payload: SnmpDiagnoseRequest):
+def diagnose_snmp(payload: SnmpDiagnoseRequest, request: Request):
     """Analisa amostras brutas SNMP (15 features RMON/IF-MIB) usando o modelo do PI III."""
+    try:
+        llm_config = _extract_llm_config(request)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"error": "invalid_llm_provider", "fields": {"provider": str(exc)}})
     raw_rows = [row.model_dump() for row in payload.rows]
     metrics = snmp_rows_to_metrics(raw_rows)
     context = {}
@@ -152,22 +178,26 @@ def diagnose_snmp(payload: SnmpDiagnoseRequest):
         context["device"] = payload.device
     if payload.interface:
         context["interface"] = payload.interface
-    return run_pipeline(metrics, snmp_rows=raw_rows, context=context or None)
+    return run_pipeline(metrics, snmp_rows=raw_rows, context=context or None, llm_config=llm_config)
 
 
 @app.post(
     "/api/diagnose/cisco", response_model=EnrichedDiagnoseResponse,
     responses={status: {"model": ErrorResponse} for status in (422, 429, 502)},
 )
-def diagnose_cisco(payload: DiagnoseRequest):
+def diagnose_cisco(payload: DiagnoseRequest, request: Request):
     """Versão C3 enriquecida: inclui CLI Cisco read-only, detalhes de ML e metadados de Transparência."""
+    try:
+        llm_config = _extract_llm_config(request)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"error": "invalid_llm_provider", "fields": {"provider": str(exc)}})
     usage: dict = {}
     if is_pi3_scenario(payload.scenario_id):
         metrics, snmp_rows = load_pi3_scenario(payload.scenario_id)
-        base = run_pipeline(metrics, snmp_rows=snmp_rows, usage=usage)
+        base = run_pipeline(metrics, snmp_rows=snmp_rows, usage=usage, llm_config=llm_config)
     elif payload.scenario_id in SCENARIOS:
         metrics = emulate_metrics(payload.scenario_id)
-        base = run_pipeline(metrics, usage=usage)
+        base = run_pipeline(metrics, usage=usage, llm_config=llm_config)
     else:
         return JSONResponse(
             status_code=422,
@@ -255,23 +285,30 @@ def remove_trigger(trigger_id: str):
 
 
 @app.post("/api/triggers/translate")
-def api_translate_trigger(payload: TriggerTranslateRequest):
+def api_translate_trigger(payload: TriggerTranslateRequest, request: Request):
     try:
+        llm_config = _extract_llm_config(request)
         return translate_trigger(
             payload.expression,
             recovery_expression=payload.recovery_expression,
             trigger_name=payload.trigger_name,
+            llm_config=llm_config,
         )
     except ValueError as exc:
+        code = "invalid_llm_provider" if "Provedor de IA" in str(exc) else "invalid_expression"
         return JSONResponse(
             status_code=422,
-            content={"error": "invalid_expression", "fields": {"expression": str(exc)}},
+            content={"error": code, "fields": {"expression": str(exc)}},
         )
 
 
 @app.post("/api/triggers/propose")
-def api_propose_trigger(payload: TriggerProposeRequest):
-    return propose_trigger_action(payload.instruction)
+def api_propose_trigger(payload: TriggerProposeRequest, request: Request):
+    try:
+        llm_config = _extract_llm_config(request)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"error": "invalid_llm_provider", "fields": {"provider": str(exc)}})
+    return propose_trigger_action(payload.instruction, llm_config=llm_config)
 
 
 @app.post("/api/triggers/confirm")
@@ -309,8 +346,49 @@ def api_switch_health(target: str, window_hours: int = 24):
 
 
 @app.post("/api/chat")
-def api_chat(payload: ChatRequest):
-    return run_operational_chat(payload.message, window_hours=payload.window_hours)
+def api_chat(payload: ChatRequest, request: Request):
+    try:
+        llm_config = _extract_llm_config(request)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"error": "invalid_llm_provider", "fields": {"provider": str(exc)}})
+    return run_operational_chat(payload.message, window_hours=payload.window_hours, llm_config=llm_config)
+
+
+@app.get("/api/llm/providers")
+def api_llm_providers():
+    return {
+        "server_default_configured": bool(os.getenv("GROQ_API_KEY")),
+        "server_default_model": os.getenv("GROQ_MODEL", DEFAULT_MODEL),
+        "providers": [
+            {
+                "id": pid,
+                "label": meta["label"],
+                "default_model": meta["default_model"],
+                "suggested_models": meta["suggested_models"],
+            }
+            for pid, meta in LLM_PROVIDER_ALLOWLIST.items()
+        ],
+    }
+
+
+@app.post("/api/llm/test")
+def api_llm_test(request: Request):
+    try:
+        llm_config = _extract_llm_config(request)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"error": "invalid_llm_provider", "fields": {"provider": str(exc)}})
+    return probe_llm_connection(llm_config)
+
+
+@app.get("/api/llm/usage")
+def api_llm_usage():
+    return get_usage_summary()
+
+
+@app.delete("/api/llm/usage")
+def api_clear_llm_usage():
+    clear_usage_log()
+    return {"cleared": True}
 
 
 @app.get("/api/bi")

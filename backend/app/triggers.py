@@ -350,6 +350,7 @@ def translate_trigger(
         llm_config=llm_config,
         usage=usage,
         max_tokens=1200,
+        module_name="trigger_translate",
     )
     try:
         out = _TranslationLLMOutput.model_validate_json(content)
@@ -406,6 +407,7 @@ def propose_trigger_action(
         llm_config=llm_config,
         usage=usage,
         max_tokens=1200,
+        module_name="trigger_propose",
     )
     try:
         out = _ProposalLLMOutput.model_validate_json(content)

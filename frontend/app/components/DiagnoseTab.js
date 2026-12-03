@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
 import { triggerDesktopNotification } from "./NotificationsModal";
+import { getLlmHeaders } from "../lib/llmHeaders";
 
 const ERRORS = {
   llm_rate_limited: "O limite de requisições do provedor de IA foi atingido. Aguarde um momento ou troque o provedor/chave configurada e tente novamente.",
@@ -232,7 +233,7 @@ export default function DiagnoseTab({ desktopEnabled }) {
     try {
       const response = await fetch("/api/diagnose/cisco", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getLlmHeaders() },
         body: JSON.stringify({ scenario_id: selected }),
         signal: AbortSignal.timeout(90000),
       });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
 import { triggerDesktopNotification } from "./NotificationsModal";
+import { getLlmHeaders } from "../lib/llmHeaders";
 
 const QUICK_PROMPTS = [
   { label: "Saúde SW-IND-01 (48h)", text: "Quero ver a saúde do switch SW-IND-01 nos últimos 2 dias", window: 48 },
@@ -50,7 +51,7 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getLlmHeaders() },
         body: JSON.stringify({ message: clean, window_hours: win }),
         signal: AbortSignal.timeout(90000),
       });

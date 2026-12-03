@@ -1,0 +1,442 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { clearLlmConfig, getLlmHeaders, readLlmConfig, saveLlmConfig } from "../lib/llmHeaders";
+
+const MODULE_LABELS = {
+  diagnose: "Diagnóstico Cisco & PI III",
+  chat: "Chat Operacional (Tool Calling)",
+  trigger_translate: "Tradutor de Triggers",
+  trigger_propose: "Criação / Gestão de Triggers",
+};
+
+const fmt = (v) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v);
+
+function TokenHistoryChart({ history = [] }) {
+  if (!history.length) {
+    return (
+      <div className="empty-chart" style={{ minHeight: 190 }}>
+        <h3>Nenhuma chamada registrada ainda nesta sessão</h3>
+        <p>
+          Salve sua API Key ao lado e execute um diagnóstico, chat ou tradução de trigger para ver o gráfico de tokens
+          (entrada vs. saída) em tempo real.
+        </p>
+      </div>
+    );
+  }
+  const maxTotal = Math.max(...history.map((h) => h.total_tokens || 1), 100);
+  const barWidth = Math.max(18, Math.min(44, Math.floor(520 / history.length) - 8));
+  const gap = 8;
+  const totalWidth = Math.max(560, history.length * (barWidth + gap) + 70);
+
+  return (
+    <figure className="chart">
+      <svg viewBox={`0 0 ${totalWidth} 215`} role="img" aria-label="Consumo de tokens por chamada">
+        {[0, 0.5, 1].map((r) => {
+          const y = 175 - r * 140;
+          return (
+            <g key={r}>
+              <line x1="50" x2={totalWidth - 15} y1={y} y2={y} stroke="var(--chart-grid)" strokeDasharray="4 4" />
+              <text x="44" y={y + 4} textAnchor="end">
+                {Math.round(maxTotal * r)}
+              </text>
+            </g>
+          );
+        })}
+        {history.map((item, idx) => {
+          const x = 58 + idx * (barWidth + gap);
+          const pH = (item.prompt_tokens / maxTotal) * 140;
+          const cH = (item.completion_tokens / maxTotal) * 140;
+          const yComp = 175 - pH - cH;
+          const yPrompt = 175 - pH;
+          return (
+            <g key={item.id || idx}>
+              <rect x={x} y={yPrompt} width={barWidth} height={Math.max(1, pH)} fill="var(--blue)" rx="2">
+                <title>
+                  #{idx + 1} {item.module}: {item.prompt_tokens} prompt tokens
+                </title>
+              </rect>
+              <rect x={x} y={yComp} width={barWidth} height={Math.max(1, cH)} fill="#28a07a" rx="2">
+                <title>
+                  #{idx + 1} {item.module}: {item.completion_tokens} completion tokens
+                </title>
+              </rect>
+              <text x={x + barWidth / 2} y="196" textAnchor="middle">
+                #{idx + 1}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <figcaption>
+        <span>
+          <i className="legend-line" />
+          Tokens de entrada (Prompt)
+        </span>
+        <span>
+          <i className="legend-line green" />
+          Tokens de saída (Resposta)
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+export default function LlmSettingsTab() {
+  const [providersMeta, setProvidersMeta] = useState({
+    server_default_configured: false,
+    server_default_model: "openai/gpt-oss-120b",
+    providers: [],
+  });
+  const [provider, setProvider] = useState("groq");
+  const [model, setModel] = useState("openai/gpt-oss-120b");
+  const [apiKey, setApiKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [dailyBudget, setDailyBudget] = useState(100000);
+  const [testing, setTesting] = useState(false);
+  const [statusMsg, setStatusMsg] = useState({ type: "", text: "" });
+  const [usage, setUsage] = useState({
+    kpis: { calls: 0, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, avg_tokens_per_call: 0, avg_latency_ms: 0 },
+    by_module: [],
+    history: [],
+  });
+
+  async function refreshData() {
+    try {
+      const [provRes, usageRes] = await Promise.all([
+        fetch("/api/llm/providers", { cache: "no-store" }),
+        fetch("/api/llm/usage", { cache: "no-store" }),
+      ]);
+      if (provRes.ok) setProvidersMeta(await provRes.json());
+      if (usageRes.ok) setUsage(await usageRes.json());
+    } catch {
+      // Backend offline
+    }
+  }
+
+  useEffect(() => {
+    const saved = readLlmConfig();
+    setProvider(saved.provider || "groq");
+    setModel(saved.model || "openai/gpt-oss-120b");
+    setApiKey(saved.apiKey || "");
+    refreshData();
+  }, []);
+
+  const activeProviderObj = providersMeta.providers.find((p) => p.id === provider);
+
+  function handleProviderChange(nextId) {
+    setProvider(nextId);
+    const meta = providersMeta.providers.find((p) => p.id === nextId);
+    if (meta) setModel(meta.default_model);
+    setStatusMsg({ type: "", text: "" });
+  }
+
+  function handleSave(e) {
+    e.preventDefault();
+    if (!apiKey.trim()) {
+      setStatusMsg({ type: "err", text: "Informe uma chave de API (token) para ativar o provedor na sessão." });
+      return;
+    }
+    saveLlmConfig({ provider, model: model.trim(), apiKey: apiKey.trim() });
+    setStatusMsg({
+      type: "ok",
+      text: `Chave salva na sessão do navegador (${provider} · ${model.trim()}). Todas as abas já estão usando esta configuração!`,
+    });
+  }
+
+  function handleResetDefault() {
+    clearLlmConfig();
+    setApiKey("");
+    setProvider("groq");
+    setModel(providersMeta.server_default_model || "openai/gpt-oss-120b");
+    setStatusMsg({
+      type: "ok",
+      text: "Chave da sessão removida. O sistema voltou a usar a configuração padrão do servidor.",
+    });
+  }
+
+  async function handleTestConnection() {
+    setTesting(true);
+    setStatusMsg({ type: "", text: "" });
+    try {
+      if (apiKey.trim()) {
+        saveLlmConfig({ provider, model: model.trim(), apiKey: apiKey.trim() });
+      }
+      const res = await fetch("/api/llm/test", {
+        method: "POST",
+        headers: { ...getLlmHeaders() },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg =
+          Object.values(data.fields || {})[0] ||
+          "Falha ao validar a chave. Verifique o token, o provedor escolhido e a conexão.";
+        throw new Error(msg);
+      }
+      setStatusMsg({
+        type: "ok",
+        text: `Conexão validada! Provedor: ${data.provider} · Modelo: ${data.model} (${data.latency_ms} ms · ${data.available_models_count} modelos disponíveis).`,
+      });
+    } catch (err) {
+      setStatusMsg({ type: "err", text: err.message });
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  async function handleClearUsage() {
+    await fetch("/api/llm/usage", { method: "DELETE" });
+    await refreshData();
+  }
+
+  const hasSessionKey = Boolean(apiKey.trim());
+  const budgetPct = Math.min(100, Math.round((usage.kpis.total_tokens / Math.max(dailyBudget, 1)) * 100));
+  const maxModTokens = Math.max(...usage.by_module.map((m) => m.total_tokens), 1);
+
+  return (
+    <div className="stack-layout">
+      {/* Banner de status da API Key */}
+      <section className="result-panel">
+        <div className="panel-heading spread">
+          <div>
+            <h2>Configuração do Agente de IA (API Key / BYOK) & Controle de Tokens</h2>
+            <p className="muted">
+              Cadastre ou troque seu provedor de IA a qualquer momento e monitore o consumo real de tokens em tempo real.
+            </p>
+          </div>
+          <span
+            className={
+              hasSessionKey || providersMeta.server_default_configured ? "pill sev-healthy" : "pill anomaly"
+            }
+          >
+            {hasSessionKey
+              ? `Chave da sessão ativa (${provider})`
+              : providersMeta.server_default_configured
+                ? "Chave padrão do servidor ativa"
+                : "Sem chave de API configurada"}
+          </span>
+        </div>
+
+        <form onSubmit={handleSave} className="llm-form-grid">
+          <div>
+            <label htmlFor="llm-provider">Provedor de IA (Allowlist Oficial)</label>
+            <select
+              id="llm-provider"
+              value={provider}
+              onChange={(e) => handleProviderChange(e.target.value)}
+            >
+              {(providersMeta.providers.length
+                ? providersMeta.providers
+                : [{ id: "groq", label: "GroqCloud (Gratuito / Free Tier)", suggested_models: ["openai/gpt-oss-120b"] }]
+              ).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="llm-model">Modelo</label>
+            <input
+              id="llm-model"
+              type="text"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              placeholder="Ex.: openai/gpt-oss-120b ou gpt-4o-mini"
+            />
+            {activeProviderObj?.suggested_models?.length > 0 && (
+              <div className="rag-scores" style={{ marginTop: 6 }}>
+                {activeProviderObj.suggested_models.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className="chip-btn"
+                    style={{ padding: "3px 8px" }}
+                    onClick={() => setModel(m)}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="llm-key-field">
+            <label htmlFor="llm-key">Token / API Key do Agente</label>
+            <div className="key-input-row">
+              <input
+                id="llm-key"
+                type={showKey ? "text" : "password"}
+                autoComplete="off"
+                placeholder="Cole sua API Key aqui (ex.: gsk_... / sk-...)"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+              />
+              <button type="button" className="small-btn" onClick={() => setShowKey((s) => !s)}>
+                {showKey ? "Ocultar" : "Mostrar"}
+              </button>
+            </div>
+            <p className="muted small-note">
+              Privacidade LGPD: seu token fica apenas no <code>sessionStorage</code> do navegador, nunca é salvo no
+              servidor nem em logs, e só envia requisições para URLs oficiais da allowlist anti-SSRF.
+            </p>
+          </div>
+
+          <div className="btn-row" style={{ gridColumn: "1 / -1", marginTop: 4 }}>
+            <button type="submit" className="primary">
+              Salvar token na sessão
+            </button>
+            <button type="button" onClick={handleTestConnection} disabled={testing}>
+              {testing ? "Testando conexão…" : "Testar conexão"}
+            </button>
+            <button type="button" className="ghost" onClick={handleResetDefault}>
+              Limpar / Usar padrão do servidor
+            </button>
+          </div>
+        </form>
+
+        {statusMsg.text && (
+          <div className={statusMsg.type === "err" ? "error" : "notice"} role="status">
+            {statusMsg.text}
+          </div>
+        )}
+      </section>
+
+      {/* Monitoramento e Controle de Uso de Tokens */}
+      <div className="kpi-grid">
+        <div className="kpi-card">
+          <span>Total de Tokens Consumidos</span>
+          <strong>{fmt(usage.kpis.total_tokens)}</strong>
+          <small className="muted">
+            Prompt: {fmt(usage.kpis.prompt_tokens)} · Saída: {fmt(usage.kpis.completion_tokens)}
+          </small>
+        </div>
+        <div className="kpi-card">
+          <span>Chamadas à IA (Sessão)</span>
+          <strong>{usage.kpis.calls}</strong>
+          <small className="muted">Latência média: {Math.round(usage.kpis.avg_latency_ms)} ms</small>
+        </div>
+        <div className="kpi-card">
+          <span>Média de Tokens / Chamada</span>
+          <strong>{fmt(usage.kpis.avg_tokens_per_call)}</strong>
+          <small className="muted">Baseline otimizado por consolidação Python</small>
+        </div>
+        <div className="kpi-card">
+          <span>Uso da Meta Diária ({budgetPct}%)</span>
+          <strong className={budgetPct >= 85 ? "text-danger" : budgetPct >= 60 ? "text-warn" : ""}>
+            {fmt(usage.kpis.total_tokens)} / {fmt(dailyBudget)}
+          </strong>
+          <div className="rank-track" style={{ marginTop: 8 }}>
+            <div
+              className={`rank-fill ${budgetPct >= 85 ? "critical" : budgetPct >= 60 ? "warning" : "healthy"}`}
+              style={{ width: `${Math.max(2, budgetPct)}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="two-col-grid">
+        <section className="result-panel">
+          <div className="panel-heading spread">
+            <div>
+              <h3>Consumo de Tokens por Chamada (Entrada vs. Saída)</h3>
+              <p className="muted">Acompanhamento em tempo real de cada requisição ao agente.</p>
+            </div>
+            <div className="action-row">
+              <button type="button" className="small-btn" onClick={refreshData}>
+                Atualizar
+              </button>
+              <button type="button" className="small-btn danger" onClick={handleClearUsage}>
+                Zerar contadores
+              </button>
+            </div>
+          </div>
+          <TokenHistoryChart history={usage.history} />
+        </section>
+
+        <section className="result-panel">
+          <div className="panel-heading spread">
+            <div>
+              <h3>Tokens por Módulo & Meta de Orçamento</h3>
+              <p className="muted">Veja qual funcionalidade consome mais tokens e ajuste seu limite de alerta.</p>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 12, marginBottom: 16 }}>
+            <label htmlFor="budget-input">Meta / Cota Diária de Tokens (referência visual)</label>
+            <input
+              id="budget-input"
+              type="number"
+              min={5000}
+              step={5000}
+              value={dailyBudget}
+              onChange={(e) => setDailyBudget(Math.max(5000, Number(e.target.value) || 5000))}
+            />
+          </div>
+
+          {usage.by_module.length ? (
+            <div className="bars">
+              {usage.by_module.map((mod) => (
+                <div key={mod.module} className="bar-row">
+                  <span>
+                    {MODULE_LABELS[mod.module] || mod.module} ({mod.calls}x)
+                  </span>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${Math.max(8, (mod.total_tokens / maxModTokens) * 100)}%` }}
+                    />
+                  </div>
+                  <strong>{fmt(mod.total_tokens)}</strong>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="muted small-note">Ainda não há consumo registrado por módulo nesta sessão.</p>
+          )}
+        </section>
+      </div>
+
+      {usage.history.length > 0 && (
+        <section className="result-panel">
+          <h3>Histórico Recente de Chamadas à IA</h3>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Hora (UTC)</th>
+                  <th>Módulo</th>
+                  <th>Provedor / Modelo</th>
+                  <th>Prompt</th>
+                  <th>Saída</th>
+                  <th>Total</th>
+                  <th>Latência</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...usage.history].reverse().map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.timestamp}</td>
+                    <td>{MODULE_LABELS[row.module] || row.module}</td>
+                    <td>
+                      <code>
+                        {row.provider} / {row.model}
+                      </code>
+                    </td>
+                    <td>{fmt(row.prompt_tokens)}</td>
+                    <td>{fmt(row.completion_tokens)}</td>
+                    <td>
+                      <strong>{fmt(row.total_tokens)}</strong>
+                    </td>
+                    <td>{Math.round(row.latency_ms)} ms</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

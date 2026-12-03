@@ -1,6 +1,7 @@
 """Grounded Groq diagnosis, with request-local privacy and validated citations."""
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import hashlib
 import ipaddress
 import json
@@ -22,14 +23,51 @@ DEFAULT_MODEL_CACHE_TTL = 600.0
 MAX_TOKENS = 2300
 TIMEOUT_SECONDS = 40
 
-# Cache de verificação de modelo: evita 2 chamadas HTTP por diagnóstico em produção.
+# Allowlist fechada de provedores oficiais compatíveis com OpenAI (proteção contra SSRF).
+LLM_PROVIDER_ALLOWLIST: dict[str, dict] = {
+    "groq": {
+        "label": "GroqCloud (Gratuito / Free Tier)",
+        "base_url": "https://api.groq.com/openai/v1",
+        "default_model": "openai/gpt-oss-120b",
+        "suggested_models": [
+            "openai/gpt-oss-120b",
+            "llama-3.3-70b-versatile",
+            "llama-3.1-8b-instant",
+        ],
+    },
+    "openai": {
+        "label": "OpenAI",
+        "base_url": "https://api.openai.com/v1",
+        "default_model": "gpt-4o-mini",
+        "suggested_models": ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"],
+    },
+    "openrouter": {
+        "label": "OpenRouter",
+        "base_url": "https://openrouter.ai/api/v1",
+        "default_model": "meta-llama/llama-3.3-70b-instruct:free",
+        "suggested_models": [
+            "meta-llama/llama-3.3-70b-instruct:free",
+            "openai/gpt-4o-mini",
+            "google/gemini-2.5-flash",
+        ],
+    },
+    "gemini": {
+        "label": "Google Gemini (Endpoint OpenAI)",
+        "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "default_model": "gemini-2.5-flash",
+        "suggested_models": ["gemini-2.5-flash", "gemini-2.5-pro"],
+    },
+}
+
+# Cache de verificação de modelo e telemetria leve de uso de tokens (sem dados sensíveis).
 _MODEL_CACHE: dict[tuple[str, str, str], float] = {}
 _CLIENT_MODEL_CACHE: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+_USAGE_LOG: list[dict] = []
 
 
 @dataclass(frozen=True)
 class LLMConfig:
-    """Configuração opcional por requisição (ponto de extensão para BYOK #7)."""
+    """Configuração opcional por requisição (BYOK com allowlist anti-SSRF)."""
 
     provider: str = "groq"
     model: str | None = None
@@ -41,6 +79,126 @@ def clear_model_cache() -> None:
     """Limpa o cache de modelos verificados (útil em testes e troca de credenciais)."""
     _MODEL_CACHE.clear()
     _CLIENT_MODEL_CACHE.clear()
+
+
+def clear_usage_log() -> None:
+    """Limpa o histórico em memória de consumo de tokens."""
+    _USAGE_LOG.clear()
+
+
+def record_usage_event(
+    *,
+    module: str,
+    provider: str,
+    model: str,
+    prompt_tokens: int,
+    completion_tokens: int,
+    total_tokens: int,
+    latency_ms: float,
+) -> None:
+    """Registra somente contadores técnicos de tokens/latência (nunca chaves ou telemetria)."""
+    _USAGE_LOG.append({
+        "id": len(_USAGE_LOG) + 1,
+        "timestamp": datetime.now(timezone.utc).strftime("%H:%M:%S"),
+        "module": module,
+        "provider": provider,
+        "model": model,
+        "prompt_tokens": int(prompt_tokens),
+        "completion_tokens": int(completion_tokens),
+        "total_tokens": int(total_tokens),
+        "latency_ms": round(float(latency_ms), 1),
+    })
+    if len(_USAGE_LOG) > 100:
+        del _USAGE_LOG[:-100]
+
+
+def get_usage_summary() -> dict:
+    """Consolida métricas de consumo de tokens para os gráficos da aba IA & Tokens."""
+    total_prompt = sum(e["prompt_tokens"] for e in _USAGE_LOG)
+    total_completion = sum(e["completion_tokens"] for e in _USAGE_LOG)
+    total_tokens = sum(e["total_tokens"] for e in _USAGE_LOG)
+    calls = len(_USAGE_LOG)
+    avg_tokens = round(total_tokens / calls, 1) if calls else 0.0
+    avg_latency = round(sum(e["latency_ms"] for e in _USAGE_LOG) / calls, 1) if calls else 0.0
+
+    by_module: dict[str, dict] = {}
+    for entry in _USAGE_LOG:
+        mod = entry["module"]
+        bucket = by_module.setdefault(
+            mod, {"module": mod, "calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+        )
+        bucket["calls"] += 1
+        bucket["prompt_tokens"] += entry["prompt_tokens"]
+        bucket["completion_tokens"] += entry["completion_tokens"]
+        bucket["total_tokens"] += entry["total_tokens"]
+
+    return {
+        "kpis": {
+            "calls": calls,
+            "prompt_tokens": total_prompt,
+            "completion_tokens": total_completion,
+            "total_tokens": total_tokens,
+            "avg_tokens_per_call": avg_tokens,
+            "avg_latency_ms": avg_latency,
+        },
+        "by_module": sorted(by_module.values(), key=lambda x: -x["total_tokens"]),
+        "history": list(_USAGE_LOG[-25:]),
+    }
+
+
+def llm_config_from_headers(
+    provider: str | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+) -> LLMConfig | None:
+    """Constrói LLMConfig validado pela allowlist oficial a partir de headers HTTP BYOK."""
+    clean_provider = (provider or "").strip().lower()
+    clean_model = (model or "").strip() or None
+    clean_key = (api_key or "").strip() or None
+    if not (clean_provider or clean_model or clean_key):
+        return None
+    chosen = clean_provider or "groq"
+    if chosen not in LLM_PROVIDER_ALLOWLIST:
+        allowed = ", ".join(sorted(LLM_PROVIDER_ALLOWLIST))
+        raise ValueError(f"Provedor de IA não permitido: '{chosen}'. Permitidos: {allowed}.")
+    meta = LLM_PROVIDER_ALLOWLIST[chosen]
+    return LLMConfig(
+        provider=chosen,
+        model=clean_model or meta["default_model"],
+        api_key=clean_key,
+        base_url=meta["base_url"],
+    )
+
+
+def probe_llm_connection(llm_config: LLMConfig | None = None, *, client=None) -> dict:
+    """Valida se o token e o modelo configurados respondem corretamente no provedor."""
+    base_url, model, key = resolve_llm_config(llm_config)
+    provider = llm_config.provider if llm_config else "groq"
+    headers = {"Authorization": f"Bearer {key}"}
+    owned = client is None
+    client = client if client is not None else httpx.Client()
+    started = time.perf_counter()
+    try:
+        response = client.get(f"{base_url}/models", headers=headers, timeout=15)
+        check_status(response)
+        models_data = response.json().get("data", [])
+        ids = {entry.get("id") for entry in models_data if isinstance(entry, dict)}
+        model_found = (model in ids) if ids else True
+        return {
+            "ok": True,
+            "provider": provider,
+            "model": model,
+            "model_verified": model_found,
+            "available_models_count": len(ids),
+            "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+        }
+    except httpx.RequestError:
+        raise DiagnosisError("llm_unavailable", 502) from None
+    except (ValueError, KeyError, TypeError):
+        raise DiagnosisError("llm_invalid_response", 502) from None
+    finally:
+        if owned:
+            client.close()
 
 
 def resolve_llm_config(llm_config: LLMConfig | None = None) -> tuple[str, str, str]:
@@ -129,6 +287,7 @@ def call_llm_json(
     llm_config: LLMConfig | None = None,
     usage: dict | None = None,
     max_tokens: int = MAX_TOKENS,
+    module_name: str = "diagnose",
 ) -> str:
     """Executa uma chamada JSON-mode compatível com Groq/OpenAI com cache de modelo e erros padronizados."""
     base_url, model, key = resolve_llm_config(llm_config)
@@ -159,12 +318,26 @@ def call_llm_json(
         )
         check_status(response)
         result = response.json()
+        elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
+        p_tok = int(result.get("usage", {}).get("prompt_tokens", 0))
+        c_tok = int(result.get("usage", {}).get("completion_tokens", 0))
+        t_tok = int(result.get("usage", {}).get("total_tokens", p_tok + c_tok))
         if usage is not None:
-            for name in ("prompt_tokens", "completion_tokens", "total_tokens"):
-                usage[name] = int(result.get("usage", {}).get(name, 0))
+            usage["prompt_tokens"] = p_tok
+            usage["completion_tokens"] = c_tok
+            usage["total_tokens"] = t_tok
             usage["model"] = model
             usage["provider"] = provider
-            usage["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
+            usage["latency_ms"] = elapsed_ms
+        record_usage_event(
+            module=module_name,
+            provider=provider,
+            model=model,
+            prompt_tokens=p_tok,
+            completion_tokens=c_tok,
+            total_tokens=t_tok,
+            latency_ms=elapsed_ms,
+        )
         return result["choices"][0]["message"]["content"]
     except httpx.RequestError:
         raise DiagnosisError("llm_unavailable", 502) from None

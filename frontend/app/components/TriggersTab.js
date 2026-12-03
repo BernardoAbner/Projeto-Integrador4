@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
+import { getLlmHeaders } from "../lib/llmHeaders";
 
 const TRIGGER_ERRORS = {
   llm_rate_limited: "Limite de requisições do provedor de IA atingido. Aguarde alguns segundos e tente novamente.",
@@ -59,7 +60,7 @@ export default function TriggersTab() {
     try {
       const res = await fetch("/api/triggers/propose", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getLlmHeaders() },
         body: JSON.stringify({ instruction: instruction.trim() }),
       });
       const data = await res.json();
@@ -105,7 +106,7 @@ export default function TriggersTab() {
     try {
       const res = await fetch("/api/triggers/translate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...getLlmHeaders() },
         body: JSON.stringify({ expression: expr, recovery_expression: rec, trigger_name: customName || null }),
       });
       const data = await res.json();

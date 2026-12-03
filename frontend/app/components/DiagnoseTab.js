@@ -5,9 +5,9 @@ import TransparencyCard from "./TransparencyCard";
 import { triggerDesktopNotification } from "./NotificationsModal";
 
 const ERRORS = {
-  llm_rate_limited: "O limite de uso do Groq foi atingido. Aguarde um momento e tente novamente.",
-  llm_unavailable: "Não foi possível consultar a IA. Confira a conexão e a chave Groq no servidor e tente novamente.",
-  llm_invalid_response: "A IA retornou uma resposta que não pôde ser validada. Tente gerar o diagnóstico novamente.",
+  llm_rate_limited: "O limite de requisições do provedor de IA foi atingido. Aguarde um momento ou troque o provedor/chave configurada e tente novamente.",
+  llm_unavailable: "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key válida no servidor e tente novamente.",
+  llm_invalid_response: "O modelo de IA retornou uma resposta que não pôde ser validada. Tente gerar o diagnóstico novamente.",
   invalid_scenario: "Este cenário não está disponível. Recarregue a lista de cenários.",
   validation_error: "Não foi possível validar o cenário escolhido. Recarregue a página.",
 };
@@ -58,7 +58,7 @@ function Chart({ result, series }) {
               x2="735"
               y1={y(max * ratio)}
               y2={y(max * ratio)}
-              stroke="#dce5eb"
+              stroke="var(--chart-grid)"
               strokeDasharray="4 5"
             />
             <text x="44" y={y(max * ratio) + 4} textAnchor="end">
@@ -66,8 +66,8 @@ function Chart({ result, series }) {
             </text>
           </g>
         ))}
-        <polygon points={`55,218 ${points} 735,218`} fill="#e9f2fc" />
-        <polyline points={points} fill="none" stroke="#2356bd" strokeWidth="2.5" strokeLinejoin="round" />
+        <polygon points={`55,218 ${points} 735,218`} fill="var(--chart-area)" />
+        <polyline points={points} fill="none" stroke="var(--blue)" strokeWidth="2.5" strokeLinejoin="round" />
         {metrics.map(
           (m, i) =>
             anomalies.has(i) && (

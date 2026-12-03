@@ -2,16 +2,50 @@
 
 import { useEffect, useState } from "react";
 
+const WISENET_ICON_SVG =
+  "data:image/svg+xml;charset=utf-8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+      '<rect width="64" height="64" rx="14" fill="#16485b"/>' +
+      '<path d="M12 20h40M12 44h40M22 20v24M42 20v24" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>' +
+      '<circle cx="22" cy="20" r="6" fill="#67c5e3"/>' +
+      '<circle cx="42" cy="44" r="6" fill="#ff6b6b"/>' +
+      "</svg>",
+  );
+
+export const SAMPLE_REAL_ALERT = {
+  isTest: true,
+  severity: "critical",
+  hostname: "SW-IND-01",
+  ip: "10.20.30.1",
+  port: "Gi1/0/4",
+  profile: "Porta Crítica · Equipamento de Campo",
+  title: "[TESTE] Alerta Crítico — SW-IND-01 (Gi1/0/4)",
+  body: "Simulação de caso real: 5 oscilações up/down em 10 min sem erro CRC acumulado (flapping preventivo — possível mau contato físico).",
+  command: "show interfaces Gi1/0/4",
+};
+
 export function triggerDesktopNotification(title, body) {
   if (typeof window === "undefined" || !("Notification" in window)) return false;
   if (Notification.permission === "granted") {
-    new Notification(`WiseNet AI — ${title}`, { body });
+    new Notification(`WiseNet AI · ${title}`, {
+      body,
+      icon: WISENET_ICON_SVG,
+      badge: WISENET_ICON_SVG,
+      tag: "wisenet-alert",
+    });
     return true;
   }
   return false;
 }
 
-export default function NotificationsModal({ open, onClose, desktopEnabled, setDesktopEnabled }) {
+export default function NotificationsModal({
+  open,
+  onClose,
+  desktopEnabled,
+  setDesktopEnabled,
+  onShowToast,
+}) {
   const [channel, setChannel] = useState("telegram");
   const [telegramToken, setTelegramToken] = useState("");
   const [telegramChatId, setTelegramChatId] = useState("");
@@ -60,11 +94,19 @@ export default function NotificationsModal({ open, onClose, desktopEnabled, setD
     setPermission(result);
     if (result === "granted") {
       setDesktopEnabled(true);
-      triggerDesktopNotification("Notificações ativadas", "Alertas críticos aparecerão no seu computador.");
-      setFeedback({ type: "ok", text: "Notificações no computador ativadas com sucesso." });
+      triggerDesktopNotification(SAMPLE_REAL_ALERT.title, SAMPLE_REAL_ALERT.body);
+      if (onShowToast) onShowToast(SAMPLE_REAL_ALERT);
+      setFeedback({
+        type: "ok",
+        text: "Pop-up de teste (caso real simulado) disparado no computador e na interface!",
+      });
     } else {
       setDesktopEnabled(false);
-      setFeedback({ type: "err", text: "Permissão negada no navegador. Libere notificações nas configurações do site." });
+      if (onShowToast) onShowToast(SAMPLE_REAL_ALERT);
+      setFeedback({
+        type: "err",
+        text: "Permissão do sistema negada no navegador; exibimos a prévia estilizada no canto da tela.",
+      });
     }
   }
 
@@ -75,8 +117,8 @@ export default function NotificationsModal({ open, onClose, desktopEnabled, setD
     try {
       const payload = {
         channel,
-        title: "Alerta de teste — Porta crítica Gi1/0/4",
-        message: "Switch SW-IND-01 apresentou oscilações repetitivas (flapping preventivo). Verifique no WiseNet AI.",
+        title: SAMPLE_REAL_ALERT.title,
+        message: `${SAMPLE_REAL_ALERT.body} | Comando sugerido: ${SAMPLE_REAL_ALERT.command}`,
         severity: minSeverity,
         webhook_url: channel === "telegram" ? null : webhookUrl,
         telegram_bot_token: channel === "telegram" ? telegramToken : null,
@@ -115,14 +157,16 @@ export default function NotificationsModal({ open, onClose, desktopEnabled, setD
         </div>
 
         <section className="notify-section">
-          <h4>1. Notificação nativa do computador</h4>
+          <h4>1. Notificação no computador (Pop-up nativo + Card NOC)</h4>
           <p className="muted">
-            Usa a API nativa do navegador (Windows/macOS/Linux). Status:{" "}
+            Dispara alerta nativo com o ícone do WiseNet AI e simulação de incidente real em porta crítica. Status:{" "}
             <strong>{permission === "granted" && desktopEnabled ? "Ativada" : permission}</strong>
           </p>
           <div className="btn-row">
-            <button type="button" onClick={enableDesktop}>
-              {desktopEnabled && permission === "granted" ? "Testar pop-up no PC" : "Ativar no computador"}
+            <button type="button" className="primary" onClick={enableDesktop}>
+              {desktopEnabled && permission === "granted"
+                ? "Testar pop-up (caso real simulado)"
+                : "Ativar e testar no computador"}
             </button>
             {desktopEnabled && (
               <button type="button" className="ghost" onClick={() => setDesktopEnabled(false)}>

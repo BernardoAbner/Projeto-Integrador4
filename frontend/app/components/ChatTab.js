@@ -12,9 +12,9 @@ const QUICK_PROMPTS = [
 ];
 
 const CHAT_ERRORS = {
-  llm_rate_limited: "Limite do Groq atingido. Aguarde alguns segundos e tente novamente.",
-  llm_unavailable: "IA indisponível. Verifique GROQ_API_KEY e conexão no backend.",
-  llm_invalid_response: "A resposta do agente não passou na validação. Tente reformular a pergunta.",
+  llm_rate_limited: "Limite de requisições do provedor de IA atingido. Aguarde alguns segundos e tente novamente.",
+  llm_unavailable: "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key válida e tente novamente.",
+  llm_invalid_response: "A resposta do agente de IA não passou na validação. Tente reformular a pergunta.",
 };
 
 export default function ChatTab({ initialQuery, desktopEnabled }) {

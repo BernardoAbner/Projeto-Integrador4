@@ -20,8 +20,19 @@ export default function Home() {
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [desktopEnabled, setDesktopEnabled] = useState(false);
   const [criticalCount, setCriticalCount] = useState(0);
+  const [theme, setTheme] = useState("light");
+  const [toastAlert, setToastAlert] = useState(null);
 
   useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem("wisenet_theme");
+      if (savedTheme === "dark" || savedTheme === "light") {
+        setTheme(savedTheme);
+        document.documentElement.dataset.theme = savedTheme;
+      }
+    } catch {
+      // Ignora localStorage indisponível
+    }
     fetch("/api/bi?target=all&window_hours=24")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -30,9 +41,26 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
+  function toggleTheme() {
+    const next = theme === "light" ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem("wisenet_theme", next);
+    } catch {
+      // Ignora localStorage indisponível
+    }
+  }
+
+  function showToast(alertObj) {
+    setToastAlert(alertObj);
+  }
+
   function investigateInChat(text, windowHours) {
     setChatSeed({ text, window: windowHours, ts: Date.now() });
     setActiveTab("chat");
+    setToastAlert(null);
+    setNotifyOpen(false);
   }
 
   return (
@@ -55,6 +83,14 @@ export default function Home() {
             <i />
             Cisco IOS · Zabbix · PI III
           </span>
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={toggleTheme}
+            aria-label={theme === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
+          >
+            {theme === "light" ? "🌙 Modo escuro" : "☀ Modo claro"}
+          </button>
           <button
             type="button"
             className="notify-btn"
@@ -114,7 +150,62 @@ export default function Home() {
         onClose={() => setNotifyOpen(false)}
         desktopEnabled={desktopEnabled}
         setDesktopEnabled={setDesktopEnabled}
+        onShowToast={showToast}
       />
+
+      {toastAlert && (
+        <aside className="alert-toast" role="alert" aria-live="assertive">
+          <div className="alert-toast-head">
+            <div className="pill-row">
+              {toastAlert.isTest && <span className="pill sev-warning">TESTE · SIMULAÇÃO</span>}
+              <span className="pill anomaly">CRÍTICO · NOC</span>
+            </div>
+            <button
+              type="button"
+              className="ghost small-btn"
+              onClick={() => setToastAlert(null)}
+              aria-label="Fechar alerta"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="alert-toast-title">{toastAlert.title}</p>
+          <p className="alert-toast-body">{toastAlert.body}</p>
+          <div className="alert-toast-meta">
+            <span className="chip">
+              {toastAlert.hostname} ({toastAlert.ip})
+            </span>
+            <span className="chip">Porta {toastAlert.port}</span>
+            <span className="chip">{toastAlert.profile}</span>
+          </div>
+          <div className="action-row">
+            <button
+              type="button"
+              className="primary small-btn"
+              style={{ width: "auto" }}
+              onClick={() =>
+                investigateInChat(
+                  `Quero ver a saúde do switch ${toastAlert.hostname} nas últimas 3 horas`,
+                  3,
+                )
+              }
+            >
+              Investigar no Chat IA
+            </button>
+            <button
+              type="button"
+              className="small-btn"
+              onClick={() => {
+                setActiveTab("bi");
+                setToastAlert(null);
+                setNotifyOpen(false);
+              }}
+            >
+              Abrir Painel BI
+            </button>
+          </div>
+        </aside>
+      )}
     </>
   );
 }

@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
 
+const TRIGGER_ERRORS = {
+  llm_rate_limited: "Limite de requisições do provedor de IA atingido. Aguarde alguns segundos e tente novamente.",
+  llm_unavailable: "Nenhuma chave de API de IA está configurada ou o provedor está indisponível. Cadastre uma API Key válida e tente novamente.",
+  llm_invalid_response: "O modelo de IA retornou uma resposta que não pôde ser validada. Tente novamente.",
+};
+
 export default function TriggersTab() {
   const [triggers, setTriggers] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -49,10 +55,10 @@ export default function TriggersTab() {
         body: JSON.stringify({ instruction: instruction.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Não foi possível gerar a proposta.");
+      if (!res.ok) throw new Error(TRIGGER_ERRORS[data.error] || "Não foi possível gerar a proposta.");
       setProposal(data);
     } catch (err) {
-      setError(`Erro ao gerar proposta: ${err.message}`);
+      setError(err.message);
     } finally {
       setProposing(false);
     }
@@ -96,7 +102,7 @@ export default function TriggersTab() {
       });
       const data = await res.json();
       if (!res.ok) {
-        const msg = Object.values(data.fields || {})[0] || data.error || "Falha ao traduzir trigger.";
+        const msg = Object.values(data.fields || {})[0] || TRIGGER_ERRORS[data.error] || "Falha ao traduzir trigger.";
         throw new Error(msg);
       }
       setTranslation(data);

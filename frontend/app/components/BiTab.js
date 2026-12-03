@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function TrendMiniChart({ series }) {
   if (!series || !series.length) return <p className="muted">Sem pontos na janela.</p>;
@@ -16,10 +16,18 @@ function TrendMiniChart({ series }) {
     <figure className="chart">
       <svg viewBox="0 0 610 185" role="img" aria-label="Tendência de CPU e Temperatura na janela selecionada">
         {[0, 0.5, 1].map((r) => (
-          <line key={r} x1="45" x2="585" y1={150 - r * 120} y2={150 - r * 120} stroke="#dce5eb" strokeDasharray="4 4" />
+          <line
+            key={r}
+            x1="45"
+            x2="585"
+            y1={150 - r * 120}
+            y2={150 - r * 120}
+            stroke="var(--chart-grid)"
+            strokeDasharray="4 4"
+          />
         ))}
-        <polyline points={cpuPts} fill="none" stroke="#2356bd" strokeWidth="2.4" />
-        <polyline points={tempPts} fill="none" stroke="#bc393b" strokeWidth="2.2" strokeDasharray="5 3" />
+        <polyline points={cpuPts} fill="none" stroke="var(--blue)" strokeWidth="2.4" />
+        <polyline points={tempPts} fill="none" stroke="#e04d4f" strokeWidth="2.2" strokeDasharray="5 3" />
         <text x="45" y="172">{series[0].hour_offset}h</text>
         <text x="585" y="172" textAnchor="end">
           Agora
@@ -42,11 +50,13 @@ function TrendMiniChart({ series }) {
 export default function BiTab({ onInvestigateInChat }) {
   const [target, setTarget] = useState("all");
   const [searchInput, setSearchInput] = useState("");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [windowHours, setWindowHours] = useState(24);
   const [switchesCatalog, setSwitchesCatalog] = useState([]);
   const [bi, setBi] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const searchWrapRef = useRef(null);
 
   useEffect(() => {
     fetch("/api/fleet/switches")
@@ -55,6 +65,16 @@ export default function BiTab({ onInvestigateInChat }) {
         if (data?.switches) setSwitchesCatalog(data.switches);
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
+        setDropdownOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
   async function loadBi(nextTarget = target, nextWindow = windowHours) {
@@ -80,8 +100,24 @@ export default function BiTab({ onInvestigateInChat }) {
   function applySearch(e) {
     e.preventDefault();
     const clean = searchInput.trim();
+    setDropdownOpen(false);
     setTarget(clean || "all");
   }
+
+  function pickTarget(value, display) {
+    setSearchInput(display);
+    setTarget(value);
+    setDropdownOpen(false);
+  }
+
+  const needle = searchInput.trim().toLowerCase();
+  const filteredSwitches = switchesCatalog.filter(
+    (sw) =>
+      !needle ||
+      sw.hostname.toLowerCase().includes(needle) ||
+      sw.ip.toLowerCase().includes(needle) ||
+      sw.location.toLowerCase().includes(needle),
+  );
 
   const maxDist = Math.max(...(bi?.failure_distribution || []).map((d) => d.count), 1);
 
@@ -97,18 +133,12 @@ export default function BiTab({ onInvestigateInChat }) {
                 : "BI Visão Geral — Parque de Switches Cisco"}
             </h2>
             <p className="muted">
-              Mesma estrutura analítica adaptada ao contexto selecionado. Digite um hostname ou IP para filtrar.
+              Mesma estrutura analítica adaptada ao contexto selecionado. Digite ou escolha um hostname/IP para filtrar.
             </p>
           </div>
           <div className="pill-row">
             {bi?.mode === "switch" && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput("");
-                  setTarget("all");
-                }}
-              >
+              <button type="button" onClick={() => pickTarget("all", "")}>
                 ← Voltar para Visão Geral
               </button>
             )}
@@ -117,27 +147,60 @@ export default function BiTab({ onInvestigateInChat }) {
         </div>
 
         <form className="bi-controls" onSubmit={applySearch}>
-          <div className="bi-search">
+          <div className="bi-search" ref={searchWrapRef}>
             <label htmlFor="bi-target">Switch (Hostname ou IP)</label>
             <input
               id="bi-target"
-              list="switches-datalist"
+              type="text"
+              autoComplete="off"
               placeholder="Todos os switches (ou digite SW-IND-01 / 10.20.30.1)"
               value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
+              onFocus={() => setDropdownOpen(true)}
+              onChange={(e) => {
+                setSearchInput(e.target.value);
+                setDropdownOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setDropdownOpen(false);
+              }}
             />
-            <datalist id="switches-datalist">
-              {switchesCatalog.map((sw) => (
-                <option key={sw.hostname} value={sw.hostname}>
-                  {sw.ip} — {sw.location}
-                </option>
-              ))}
-              {switchesCatalog.map((sw) => (
-                <option key={sw.ip} value={sw.ip}>
-                  {sw.hostname} — {sw.location}
-                </option>
-              ))}
-            </datalist>
+            {dropdownOpen && (
+              <div className="switch-dropdown" role="listbox" aria-label="Switches disponíveis">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={target === "all"}
+                  className={target === "all" ? "switch-option selected" : "switch-option"}
+                  onClick={() => pickTarget("all", "")}
+                >
+                  <span className="switch-option-main">
+                    <strong>Visão Geral — Todos os switches ({switchesCatalog.length})</strong>
+                  </span>
+                  <span className="switch-option-sub">Parque completo</span>
+                </button>
+                {filteredSwitches.length > 0 ? (
+                  filteredSwitches.map((sw) => (
+                    <button
+                      key={sw.hostname}
+                      type="button"
+                      role="option"
+                      aria-selected={target === sw.hostname}
+                      className={target === sw.hostname ? "switch-option selected" : "switch-option"}
+                      onClick={() => pickTarget(sw.hostname, sw.hostname)}
+                    >
+                      <span className="switch-option-main">
+                        <span className={`dot-status ${sw.health_status}`} />
+                        <strong>{sw.hostname}</strong>
+                        <span className="muted">{sw.ip}</span>
+                      </span>
+                      <span className="switch-option-sub">{sw.location}</span>
+                    </button>
+                  ))
+                ) : (
+                  <div className="switch-option muted">Nenhum switch encontrado para "{searchInput}".</div>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
@@ -170,7 +233,6 @@ export default function BiTab({ onInvestigateInChat }) {
 
       {bi && !loading && (
         <>
-          {/* KPIs */}
           <div className="kpi-grid">
             <div className="kpi-card">
               <span>{bi.mode === "fleet" ? "Saúde Média do Parque" : "Health Score do Switch"}</span>
@@ -206,7 +268,6 @@ export default function BiTab({ onInvestigateInChat }) {
             </div>
           </div>
 
-          {/* Gráficos: Tendência + Distribuição de Falhas */}
           <div className="two-col-grid">
             <section className="result-panel">
               <h3>Tendência do Período ({bi.window_hours}h)</h3>
@@ -232,7 +293,6 @@ export default function BiTab({ onInvestigateInChat }) {
             </section>
           </div>
 
-          {/* Tabela principal: Ranking de Switches (Visão Geral) OU Portas do Switch (Visão Individual) */}
           {bi.mode === "fleet" ? (
             <section className="result-panel">
               <div className="panel-heading spread">
@@ -278,10 +338,7 @@ export default function BiTab({ onInvestigateInChat }) {
                             <button
                               type="button"
                               className="small-btn"
-                              onClick={() => {
-                                setSearchInput(sw.hostname);
-                                setTarget(sw.hostname);
-                              }}
+                              onClick={() => pickTarget(sw.hostname, sw.hostname)}
                             >
                               Ver Individual
                             </button>

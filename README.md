@@ -1,141 +1,134 @@
-# Rede Clara — Assistente de Diagnóstico de Redes
+# WiseNet AI — Enterprise Network Observability (Cisco IOS + Zabbix + ML PI III)
 
-Aplicação do Projeto Integrador IV (FAESA 2026/2) para observabilidade e diagnóstico assistido por IA de redes corporativas/industriais (foco em switches Cisco IOS + Zabbix).
+Plataforma corporativa de observabilidade e diagnóstico assistido por IA para redes baseadas em **switches Cisco IOS** e **Zabbix**, desenvolvida no **Projeto Integrador IV (FAESA 2026/2)** (evolução do protótipo *Rede Clara* da C2 para o **MVP C3**).
 
-## Documentação e Rastreabilidade
+---
 
-- **Roteiro de entregas e commits da C3 (para avaliação):** [`docs/ROTEIRO_C3.md`](docs/ROTEIRO_C3.md)
-- **Plano técnico e divisão de tarefas C3:** [`docs/Plano_Divisao_C3_Rede_Clara.md`](docs/Plano_Divisao_C3_Rede_Clara.md) ([`.docx`](docs/Plano_Divisao_C3_Rede_Clara.docx))
+## Links da Entrega C3
+
+- **Aplicação Online (Deploy Gratuito — Render):** `https://wisenet-ai-frontend.onrender.com` *(atualizar com a URL final após ativar o Blueprint no Render)*
+- **Vídeo Demonstrativo C3 (YouTube):** *(a preencher após gravação na etapa `[C3-S5]`)*
+- **Vídeo Demonstrativo C2 (Histórico):** https://youtu.be/MBd1TQfDwa4
+
+---
+
+## Documentação e Rastreabilidade Acadêmica
+
+- **Roteiro de Entregas e Commits C3:** [`docs/ROTEIRO_C3.md`](docs/ROTEIRO_C3.md)
+- **Impacto na Comunidade e Governança de IA Responsável (Seção 7):** [`docs/IMPACTO_E_GOVERNANCA.md`](docs/IMPACTO_E_GOVERNANCA.md)
+- **Plano Técnico e Divisão de Tarefas C3:** [`docs/Plano_Divisao_C3_Rede_Clara.md`](docs/Plano_Divisao_C3_Rede_Clara.md) ([`.docx`](docs/Plano_Divisao_C3_Rede_Clara.docx))
 - **Backlog e Roadmap:** [`docs/BACKLOG.md`](docs/BACKLOG.md)
-- **PRD e contrato da API:** [`docs/PRD.md`](docs/PRD.md)
+- **PRD e Contrato da API:** [`docs/PRD.md`](docs/PRD.md)
 - **Relatório C1:** [`docs/Relatorio_C1_Projeto_Integrador.pdf`](docs/Relatorio_C1_Projeto_Integrador.pdf)
 - **Validação e Eval:** [`docs/VALIDACAO.md`](docs/VALIDACAO.md) · [`evals/resultados.md`](evals/resultados.md)
-- **Registro de prompts de IA (Seção 11 do Edital):** [`docs/prompts/`](docs/prompts/)
+- **Registro de Prompts de IA (Seção 11 do Edital):** [`docs/prompts/`](docs/prompts/)
 
-## Executar
+---
 
-Pré-requisitos: Python 3.11+, `uv`, Node.js 20.9+ e npm. É necessária conexão com
-a internet e uma chave Groq própria para o diagnóstico com IA.
+## Módulos do MVP C3
 
-Na raiz do projeto:
+1. **Diagnóstico Cisco & PI III (`POST /api/diagnose/cisco`, `POST /api/diagnose/snmp`):**
+   - Classificação real com o **Random Forest do PI III** (`backend/models/pi3/model_rf.pkl`, 15 features SNMP RMON/IF-MIB, **99,99% de acurácia**) + fallback `IsolationForest` para séries simplificadas.
+   - RAG local sobre manuais Cisco IOS/Zabbix, comandos CLI Cisco read-only sob allowlist (`show ...`) copiáveis em 1 clique e cartão de **Auditoria de IA & LGPD**.
+2. **Chat Operacional com Tool Calling (`POST /api/chat`):**
+   - Arquitetura econômica de **1 LLM com Tool Calling** + workers determinísticos em Python sobre parque simulado de 12 switches Cisco com dados sujos (`null`, *counter resets*, picos benignos, portas críticas) e anonimização ponta a ponta.
+3. **Triggers Cisco Zabbix (`GET/POST/PATCH/DELETE /api/triggers`, `/propose`, `/confirm`, `/translate`):**
+   - Catálogo oficial *Cisco IOS by SNMP* (12 triggers + LLD), criação/silenciamento em linguagem natural com inferência automática de *Trigger Normal* vs. *Discovery Prototype (LLD)* e aprovação humana obrigatória (*human-in-the-loop*), além de **Tradutor Estrutural Zabbix → Português**.
+4. **Painel BI Interativo com Cross-Filtering (`GET /api/bi`):**
+   - Alternância **Visão Geral do Parque ↔ Visão Individual por Hostname/IP**, 6 KPIs executivos, ranking visual de saúde, donut clicável e 4 gráficos de anomalias com *cross-filtering* estilo Power BI/Grafana, curvas de tráfego e saúde de hardware (CPU, Memória, Temperatura).
+5. **IA & Tokens (BYOK) + Central de Notificações (`POST /api/llm/test`, `GET/DELETE /api/llm/usage`, `POST /api/notifications/send`):**
+   - Troca de provedor/chave diretamente na interface (`sessionStorage`, allowlist anti-SSRF para **GroqCloud, OpenAI, OpenRouter e Google Gemini**), **descoberta dinâmica de modelos direto da API** com ranking recomendado para JSON + Tool Calling, gráficos em tempo real de consumo de tokens/orçamento e alertas nativos no desktop + Telegram, Discord, Slack e Teams.
+
+---
+
+## Arquitetura Geral
+
+```text
+Next.js 16 (UI Corporativa Dark/Light + Proxy /api/*)
+        │
+        ▼
+FastAPI (backend/app/main.py)
+  ├── ML Híbrido: Random Forest PI III (15 features SNMP) + Fallback IsolationForest
+  ├── Telemetria: TelemetryProvider (Sandbox 12 switches c/ dados sujos -> pronto p/ Zabbix Real)
+  ├── RAG Local: TF-IDF sobre manuais Cisco IOS / ENVMON / Zabbix + validação estrita de citações
+  ├── Segurança: Anonymizer (IP/MAC/Host) + Allowlist CLI Read-Only + Anti-SSRF + Human-in-the-Loop
+  └── Multi-LLM OpenAI-compatible (BYOK): GroqCloud · Google Gemini · OpenAI · OpenRouter
+```
+
+---
+
+## Executar Localmente
+
+Pré-requisitos: **Python 3.11+** (recomendado 3.13) e **Node.js 20.9+ / npm**.
+
+### Windows (PowerShell)
+
+**Terminal 1 — Backend (FastAPI na porta `8000`):**
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+**Terminal 2 — Frontend (Next.js na porta `3000`):**
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Acesse **`http://localhost:3000`** (documentação Swagger da API em `http://127.0.0.1:8000/docs`).
+
+> **Configurar a IA:** você pode cadastrar sua API Key (GroqCloud gratuito, Google AI Studio/Gemini, OpenAI ou OpenRouter) diretamente na aba **IA & Tokens (API Key)** da interface, ou definir `GROQ_API_KEY` em um arquivo `.env` na raiz (veja `.env.example`).
+
+### Linux / macOS
 
 ```sh
 cp .env.example .env
-# Edite .env e preencha GROQ_API_KEY. Não compartilhe esse arquivo.
+# Opcional: preencha GROQ_API_KEY em .env (ou configure pela aba IA & Tokens)
 bash scripts/dev.sh
 ```
 
-Abra `http://localhost:3000`. O script instala as dependências pelo lock,
-inicia a API em `http://127.0.0.1:8011` e configura o proxy do front.
-`Ctrl+C` encerra a aplicação e a API iniciada pelo script. Os logs da API
-ficam em `.logs/backend.log`, sem registrar a telemetria enviada ao provedor.
-Para usar outras portas: `API_PORT=8012 WEB_PORT=3001 bash scripts/dev.sh`.
+---
 
-Selecione um dos quatro cenários e clique em **Gerar diagnóstico**. A tela
-mostra o gráfico com pontos anômalos, a origem da detecção, a causa provável,
-os passos sugeridos, as fontes e o PowerShell. É possível trocar a métrica
-exibida e abrir cada referência. O script só é exibido; nunca é executado.
+## Deploy Gratuito na Nuvem (Render Blueprint)
 
-### Executar manualmente
+O repositório inclui [`backend/Dockerfile`](backend/Dockerfile) e [`render.yaml`](render.yaml) configurados para **Render Free Tier** (Backend Docker + Frontend Node.js), permitindo deploy automático a cada push na branch `main` por qualquer colaborador do repositório:
 
-Exporte o `.env` na raiz antes de iniciar a API:
+1. Acesse [dashboard.render.com](https://dashboard.render.com) → **New** → **Blueprint**.
+2. Conecte este repositório GitHub (`Projeto-Integrador4`).
+3. O Render lerá `render.yaml` e criará automaticamente:
+   - **`wisenet-ai-backend`** (FastAPI em Docker com `GET /health`).
+   - **`wisenet-ai-frontend`** (Next.js conectado automaticamente ao backend via `BACKEND_URL`).
+4. *(Opcional)* Nas variáveis de ambiente do `wisenet-ai-backend`, informe `GROQ_API_KEY` caso queira deixar uma chave padrão ativa no servidor (além do suporte BYOK na interface).
 
-```sh
-set -a
-. ./.env
-set +a
+---
+
+## Testes Automatizados e Build
+
+```powershell
+# Backend (95 testes offline — não exigem chave de API nem internet)
 cd backend
-uv sync
-uv run fastapi dev app/main.py --port 8011
+.\.venv\Scripts\python.exe -m pytest -q
+
+# Frontend (build de produção)
+cd ..\frontend
+npm run build
 ```
 
-Em outro terminal:
+Para executar a avaliação real com chamadas ao LLM (`evals/run.py`):
 
 ```sh
-cd frontend
-npm ci
-BACKEND_URL=http://127.0.0.1:8011 npm run dev
+PYTHONPATH=backend python evals/run.py
 ```
 
-Documentação interativa da API: `http://localhost:8011/docs`.
-`GET /api/scenarios` lista os cenários e `POST /api/diagnose` recebe
-`{"scenario_id":"crc_errors"}`. Contrato completo em `docs/PRD.md`.
+---
 
-## Testes, build e avaliação
+## Limites Conhecidos e Evolução (Bloco 2)
 
-```sh
-cd backend
-uv run pytest
-cd ../frontend
-BACKEND_URL=http://127.0.0.1:8011 npm run build
-# Para servir o build: npm start
-```
-
-Na raiz, com `.env` exportado como acima, execute o eval real:
-
-```sh
-PYTHONPATH=backend uv run --project backend python evals/run.py
-```
-
-São 14 casos: 12 variações dos quatro cenários, uma consulta fora de contexto e
-uma tentativa de prompt injection. `evals/resultados.md` registra os resultados
-medidos, os erros e o uso de tokens. O eval faz chamadas reais e consome a cota
-da chave configurada. O intervalo padrão é de 60 segundos; `--pause 90` aumenta a pausa e
-`--case crc_errors_1 --output /tmp/verificacao.md` executa só um caso.
-Os testes automatizados usam um cliente Groq falso e não precisam de chave nem rede.
-
-O arquivo JSON ao lado do relatório guarda as respostas do conjunto fictício para
-auditoria. `evals/resultados-inicial.md` preserva a primeira medição, que identificou
-uma falha de injection e motivou o descarte de descrições livres antes da chamada ao LLM.
-
-## Arquitetura e limites
-
-```text
-Next.js → FastAPI → métricas emuladas → IsolationForest
-                   → TF-IDF (até quatro trechos) → anonimização
-                   → Groq → validação das fontes → restauração → tela
-```
-
-- As métricas são fictícias: não há coleta SNMP real nem conexão com equipamentos.
-- O detector é um **fallback IsolationForest**, treinado com dados normais emulados
-  e semente fixa na inicialização. O modelo do PI III não está integrado.
-- A base contém sínteses em português de documentos públicos oficiais; links e
-  seções de origem ficam em `backend/data/manuais/README.md`. A resposta pode
-  recusar quando não encontra suporte suficiente.
-- IDs citados são validados em código. Documento, seção e trecho vêm da base local,
-  nunca de texto inventado pelo LLM. Uma citação válida não comprova a causa real.
-- IP, MAC e hostnames são substituídos por marcadores antes da chamada ao Groq.
-  O mapeamento existe somente na requisição. Não use telemetria sensível real no protótipo.
-- O PowerShell é uma sugestão para revisão humana em um host Windows; consultas
-  desse host não equivalem a consultar o switch. Comandos fora da lista de leitura
-  permitida ficam comentados.
-- Não há login, histórico, banco, deploy ou execução de comandos. A aplicação
-  é destinada à demonstração local. O score não é uma probabilidade calibrada.
-- `in_errors` é um contador genérico: não prova CRC. Broadcast alto não prova loop.
-
-Groq: modelo configurável por `GROQ_MODEL`, padrão `openai/gpt-oss-120b`;
-timeout e limite de tokens definidos no módulo `diagnose.py`. Erros 429 e 502
-são mostrados na tela; confira a chave, a conexão e a cota da sua conta se ocorrerem.
-
-## Entrega
-
-O `.rar` deve conter código, locks, documentação, prompts e resultados do eval;
-nunca `.env`, `.git`, `node_modules`, `.venv`, `.next` ou caches. O vídeo pode
-ser gravado com a aplicação em execução após verificar os quatro cenários.
-
-Para gerar novamente após um checkpoint Git, com `rar` instalado:
-
-```sh
-bash scripts/package.sh
-```
-## Video demonstrativo do youtube
-
-
-https://youtu.be/MBd1TQfDwa4
-
-O arquivo sai em `dist/`, identificado pelo commit. O script empacota somente
-arquivos versionados e verifica a integridade do arquivo gerado.
-
-**O grupo precisa colocar o código no GitHub**, onde o edital exige o repositório
-atualizado. Este workspace usa Git somente local e não publica nem envia arquivos
-automaticamente. Os prompts de implementação ficam em `docs/prompts/`.
+- O diagnóstico é estritamente **consultivo** e somente leitura; nenhum comando é executado automaticamente em switches.
+- As métricas do parque de 12 switches vêm do `SandboxTelemetryProvider` determinístico; o conector **Zabbix JSON-RPC Real** (`#8`), **regras customizadas + CI** (`#4`) e **upload CSV/JSON/log + Eval C3 ampliado** (`#6`) compõem o Bloco 2 do roteiro ([`docs/ROTEIRO_C3.md`](docs/ROTEIRO_C3.md)).

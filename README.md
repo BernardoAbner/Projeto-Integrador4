@@ -156,17 +156,6 @@ bash scripts/dev.sh
 
 ---
 
-## Deploy Gratuito na Nuvem (Render Blueprint)
-
-O repositório inclui [`backend/Dockerfile`](backend/Dockerfile) e [`render.yaml`](render.yaml) configurados para **Render Free Tier** (Backend Docker + Frontend Node.js):
-
-1. Acesse [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint**.
-2. Conecte este repositório (`BernardoAbner/Projeto-Integrador4`) na branch `main` e clique em **Apply**.
-3. O Render cria automaticamente `wisenet-ai-backend` (FastAPI) e `wisenet-ai-frontend` (Next.js) já conectados via `BACKEND_URL`.
-4. *(Opcional)* Se desejar uma chave padrão no servidor além da configuração pela interface web, defina `GROQ_API_KEY` em **Environment** no serviço `wisenet-ai-backend`.
-
----
-
 ## Testes Automatizados e Build
 
 ```powershell

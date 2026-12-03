@@ -210,20 +210,18 @@ def _rank_live_models(raw_ids: list[str], provider: str) -> tuple[list[dict], li
     def score_model(mid: str) -> tuple[int, str]:
         low = mid.lower()
         if provider == "gemini":
+            if "gemini-3" in low and "flash-lite" in low and "exp" not in low:
+                return (100, "Nova geração Gemini 3 · Ultra-rápido e ideal para Free Tier")
+            if "gemini-3" in low and "flash" in low and "exp" not in low:
+                return (98, "Nova geração Gemini 3 · Excelente em JSON estruturado e Tool Calling")
+            if "gemini-3" in low and "pro" in low and "exp" not in low:
+                return (88, "Nova geração Gemini 3 · Alta profundidade analítica")
             if low == "gemini-2.5-flash":
-                return (100, "Melhor equilíbrio entre velocidade, JSON estruturado e Tool Calling")
-            if low == "gemini-2.5-flash-lite":
-                return (92, "Ultra-rápido e econômico em cota gratuita")
-            if "flash" in low and ("3." in low or "2.5" in low) and "exp" not in low and "preview" not in low:
-                return (88, "Modelo Flash moderno com baixa latência")
-            if low == "gemini-2.0-flash":
-                return (82, "Alternativa estável caso o 2.5 esteja com alta demanda")
-            if "flash" in low and "lite" in low:
-                return (78, "Rápido e leve para consultas frequentes")
+                return (82, "Rápido e bom em JSON + Tool Calling (pode ter pico de demanda)")
+            if "flash" in low and "exp" not in low and "preview" not in low and "2.5-flash-lite" not in low:
+                return (74, "Modelo Flash alternativo disponível na API")
             if "flash" in low and "preview" in low:
-                return (72, "Versão Flash recente (preview)")
-            if "pro" in low and ("3." in low or "2.5" in low) and "exp" not in low:
-                return (65, "Maior profundidade analítica (mais lento)")
+                return (68, "Versão Flash recente (preview)")
             return (20, "Disponível na API")
         if provider == "groq":
             if low == "openai/gpt-oss-120b":

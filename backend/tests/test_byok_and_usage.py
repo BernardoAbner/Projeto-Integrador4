@@ -132,8 +132,8 @@ def test_probe_returns_live_chat_models_and_recommendations():
                 "data": [
                     {"id": "models/text-embedding-004"},
                     {"id": "models/imagen-3.0-generate"},
+                    {"id": "models/gemini-3.5-flash-lite"},
                     {"id": "models/gemini-2.5-flash"},
-                    {"id": "models/gemini-2.5-flash-lite"},
                     {"id": "models/gemini-2.0-flash"},
                 ]
             },
@@ -141,7 +141,7 @@ def test_probe_returns_live_chat_models_and_recommendations():
 
     cfg = LLMConfig(
         provider="gemini",
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         api_key="AIza-fake-key",
         base_url="https://generativelanguage.googleapis.com/v1beta/openai",
     )
@@ -151,5 +151,5 @@ def test_probe_returns_live_chat_models_and_recommendations():
     assert info["model_verified"] is True
     assert "text-embedding-004" not in info["available_models"]
     assert "imagen-3.0-generate" not in info["available_models"]
-    assert info["recommended_models"][0]["id"] == "gemini-2.5-flash"
+    assert info["recommended_models"][0]["id"] == "gemini-3.5-flash-lite"
     assert len(info["available_models"]) == 3

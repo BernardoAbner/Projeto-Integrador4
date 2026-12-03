@@ -9,9 +9,17 @@ const TRIGGER_ERRORS = {
   llm_invalid_response: "O modelo de IA retornou uma resposta que não pôde ser validada. Tente novamente.",
 };
 
+const SUBTABS = [
+  { id: "catalog", label: "Catálogo Cisco IOS" },
+  { id: "manage", label: "Criar / Gerenciar com IA" },
+  { id: "translate", label: "Tradutor Zabbix → Português" },
+];
+
 export default function TriggersTab() {
+  const [subTab, setSubTab] = useState("catalog");
   const [triggers, setTriggers] = useState([]);
   const [categoryFilter, setCategoryFilter] = useState("all");
+
   const [instruction, setInstruction] = useState("");
   const [proposal, setProposal] = useState(null);
   const [proposing, setProposing] = useState(false);
@@ -133,6 +141,25 @@ export default function TriggersTab() {
 
   return (
     <div className="stack-layout">
+      <div className="subtabs" role="tablist" aria-label="Funcionalidades de Triggers Cisco">
+        {SUBTABS.map((item) => (
+          <button
+            key={item.id}
+            role="tab"
+            type="button"
+            aria-selected={subTab === item.id}
+            className={subTab === item.id ? "subtab active" : "subtab"}
+            onClick={() => {
+              setSubTab(item.id);
+              setError("");
+            }}
+          >
+            {item.label}
+            {item.id === "catalog" && <span className="chip">{triggers.length}</span>}
+          </button>
+        ))}
+      </div>
+
       {error && (
         <div className="error" role="alert">
           <strong>Atenção</strong>
@@ -140,23 +167,124 @@ export default function TriggersTab() {
         </div>
       )}
 
-      <div className="two-col-grid">
-        {/* 1. CRUD em Linguagem Natural (Human-in-the-Loop + LLD automático) */}
+      {/* Sub-aba 1: Catálogo Oficial Cisco IOS + Customizadas */}
+      {subTab === "catalog" && (
+        <section className="result-panel">
+          <div className="panel-heading spread">
+            <div>
+              <h2>Catálogo de Triggers — Template Oficial Cisco IOS by SNMP ({visible.length})</h2>
+              <p className="muted">
+                Triggers Normais e Trigger Prototypes vinculados às regras de descoberta (LLD). Clique em Traduzir para
+                explicar qualquer expressão.
+              </p>
+            </div>
+            <select
+              aria-label="Filtrar por categoria"
+              style={{ width: "auto" }}
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="all">Todas as categorias</option>
+              <option value="interface">Interface</option>
+              <option value="bandwidth">Banda / Descartes</option>
+              <option value="errors">Erros CRC</option>
+              <option value="layer2">Camada 2 / Broadcast</option>
+              <option value="system">CPU / Memória</option>
+              <option value="hardware">Hardware / ENVMON</option>
+              <option value="availability">Disponibilidade</option>
+              <option value="custom">Customizadas</option>
+            </select>
+          </div>
+
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Trigger / Escopo</th>
+                  <th>Severidade</th>
+                  <th>Expressão Zabbix</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((t) => (
+                  <tr key={t.id}>
+                    <td>
+                      <strong>{t.name}</strong>
+                      <div className="small-meta">
+                        {t.trigger_type === "discovery_prototype" ? (
+                          <span className="chip">LLD: {t.discovery_rule_name || t.discovery_rule}</span>
+                        ) : (
+                          <span className="chip">Trigger Normal</span>
+                        )}{" "}
+                        <span className="muted">{t.mib_oid}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`pill sev-${t.severity === "disaster" || t.severity === "high" ? "critical" : "warning"}`}
+                      >
+                        {t.severity}
+                      </span>
+                    </td>
+                    <td>
+                      <code className="expr-code">{t.expression}</code>
+                    </td>
+                    <td>
+                      <span className={t.status === "active" ? "pill" : "pill anomaly"}>
+                        {t.status === "active" ? "Ativa" : "Silenciada"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="action-row">
+                        <button
+                          type="button"
+                          className="small-btn"
+                          onClick={() => {
+                            setExprInput(t.expression);
+                            setRecInput(t.recovery_expression || "");
+                            setSubTab("translate");
+                            handleTranslate(null, t.expression, t.recovery_expression || "", t.name);
+                          }}
+                        >
+                          Traduzir
+                        </button>
+                        <button type="button" className="small-btn" onClick={() => toggleSilence(t)}>
+                          {t.status === "silenced" ? "Reativar" : "Silenciar"}
+                        </button>
+                        {t.origin === "custom" && (
+                          <button type="button" className="small-btn danger" onClick={() => removeTrigger(t.id)}>
+                            Remover
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Sub-aba 2: CRUD em Linguagem Natural (Human-in-the-Loop + LLD automático) */}
+      {subTab === "manage" && (
         <section className="result-panel">
           <div className="panel-heading">
             <span className="section-icon" aria-hidden="true">
               ⚡
             </span>
             <div>
-              <h2>Gerenciar Triggers em Linguagem Natural</h2>
+              <h2>Criar, Silenciar ou Remover Triggers em Linguagem Natural</h2>
               <p className="muted">
-                Não precisa saber macros Zabbix: o agente identifica sozinho se é Trigger Normal ou Regra de Descoberta
-                (LLD) e sempre pede confirmação.
+                Escreva em português simples sem precisar decorar macros: o agente decide sozinho se é Trigger Normal ou
+                Regra de Descoberta (LLD) e sempre pede confirmação antes de aplicar.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handlePropose} style={{ marginTop: 16 }}>
+          <form onSubmit={handlePropose} style={{ marginTop: 18 }}>
             <label htmlFor="nl-trigger">O que você deseja fazer?</label>
             <textarea
               id="nl-trigger"
@@ -169,6 +297,24 @@ export default function TriggersTab() {
             <div className="btn-row">
               <button className="primary" type="submit" disabled={proposing || !instruction.trim()}>
                 {proposing ? "Montando proposta…" : "Gerar proposta (revisar antes)"}
+              </button>
+              <button
+                type="button"
+                className="chip-btn"
+                onClick={() =>
+                  setInstruction("Quero um alerta se qualquer porta Cisco cair e voltar 3 vezes em 10 minutos")
+                }
+              >
+                Exemplo LLD (todas as portas)
+              </button>
+              <button
+                type="button"
+                className="chip-btn"
+                onClick={() =>
+                  setInstruction("Silencie a trigger de alta utilização de banda por 2 horas para manutenção")
+                }
+              >
+                Exemplo silenciamento
               </button>
             </div>
           </form>
@@ -222,29 +368,34 @@ export default function TriggersTab() {
             </div>
           )}
         </section>
+      )}
 
-        {/* 2. Tradutor de Trigger Zabbix -> Português */}
+      {/* Sub-aba 3: Tradutor de Trigger Zabbix -> Português */}
+      {subTab === "translate" && (
         <section className="result-panel">
           <div className="panel-heading">
             <span className="section-icon" aria-hidden="true">
               ⇄
             </span>
             <div>
-              <h2>Tradutor de Trigger Zabbix → Português</h2>
-              <p className="muted">Cole qualquer expressão Zabbix (oficial ou customizada) para entender o que ela faz.</p>
+              <h2>Tradutor de Trigger Zabbix → Linguagem Natural</h2>
+              <p className="muted">
+                Cole qualquer expressão Zabbix (oficial ou customizada) para entender exatamente o que monitora, quando
+                dispara, riscos de falso positivo e comandos Cisco de verificação.
+              </p>
             </div>
           </div>
 
-          <form onSubmit={handleTranslate} style={{ marginTop: 16 }}>
+          <form onSubmit={handleTranslate} style={{ marginTop: 18 }}>
             <label htmlFor="zbx-expr">Expressão da Trigger</label>
             <textarea
               id="zbx-expr"
-              rows={2}
+              rows={3}
               value={exprInput}
               onChange={(e) => setExprInput(e.target.value)}
               disabled={translating}
             />
-            <label htmlFor="zbx-rec" style={{ marginTop: 10 }}>
+            <label htmlFor="zbx-rec" style={{ marginTop: 12 }}>
               Expressão de recuperação (opcional)
             </label>
             <input
@@ -292,100 +443,7 @@ export default function TriggersTab() {
             </div>
           )}
         </section>
-      </div>
-
-      {/* 3. Catálogo Oficial Cisco IOS + Customizadas */}
-      <section className="result-panel">
-        <div className="panel-heading spread">
-          <div>
-            <h2>Catálogo de Triggers — Template Oficial Cisco IOS by SNMP ({visible.length})</h2>
-            <p className="muted">Inclui Triggers Normais e Trigger Prototypes vinculados às regras de descoberta (LLD).</p>
-          </div>
-          <select
-            aria-label="Filtrar por categoria"
-            style={{ width: "auto" }}
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-          >
-            <option value="all">Todas as categorias</option>
-            <option value="interface">Interface</option>
-            <option value="bandwidth">Banda / Descartes</option>
-            <option value="errors">Erros CRC</option>
-            <option value="layer2">Camada 2 / Broadcast</option>
-            <option value="system">CPU / Memória</option>
-            <option value="hardware">Hardware / ENVMON</option>
-            <option value="availability">Disponibilidade</option>
-            <option value="custom">Customizadas</option>
-          </select>
-        </div>
-
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Trigger / Escopo</th>
-                <th>Severidade</th>
-                <th>Expressão Zabbix</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <strong>{t.name}</strong>
-                    <div className="small-meta">
-                      {t.trigger_type === "discovery_prototype" ? (
-                        <span className="chip">LLD: {t.discovery_rule_name || t.discovery_rule}</span>
-                      ) : (
-                        <span className="chip">Trigger Normal</span>
-                      )}{" "}
-                      <span className="muted">{t.mib_oid}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <span className={`pill sev-${t.severity === "disaster" || t.severity === "high" ? "critical" : "warning"}`}>
-                      {t.severity}
-                    </span>
-                  </td>
-                  <td>
-                    <code className="expr-code">{t.expression}</code>
-                  </td>
-                  <td>
-                    <span className={t.status === "active" ? "pill" : "pill anomaly"}>
-                      {t.status === "active" ? "Ativa" : "Silenciada"}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="action-row">
-                      <button
-                        type="button"
-                        className="small-btn"
-                        onClick={() => {
-                          setExprInput(t.expression);
-                          setRecInput(t.recovery_expression || "");
-                          handleTranslate(null, t.expression, t.recovery_expression || "", t.name);
-                        }}
-                      >
-                        Traduzir
-                      </button>
-                      <button type="button" className="small-btn" onClick={() => toggleSilence(t)}>
-                        {t.status === "silenced" ? "Reativar" : "Silenciar"}
-                      </button>
-                      {t.origin === "custom" && (
-                        <button type="button" className="small-btn danger" onClick={() => removeTrigger(t.id)}>
-                          Remover
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      )}
     </div>
   );
 }

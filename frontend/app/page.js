@@ -8,10 +8,10 @@ import BiTab from "./components/BiTab";
 import NotificationsModal from "./components/NotificationsModal";
 
 const TABS = [
-  { id: "diagnose", label: "Diagnóstico Cisco & PI III" },
-  { id: "chat", label: "Chat Operacional" },
-  { id: "triggers", label: "Triggers Cisco (Zabbix)" },
-  { id: "bi", label: "Painel BI" },
+  { id: "diagnose", label: "Diagnóstico Cisco & PI III", desc: "Análise de cenários + ML PI III", icon: "⌘" },
+  { id: "chat", label: "Chat Operacional", desc: "Consulta por switch/IP e janela", icon: "◈" },
+  { id: "triggers", label: "Triggers Cisco (Zabbix)", desc: "Catálogo, IA e tradutor LLD", icon: "⚡" },
+  { id: "bi", label: "Painel BI", desc: "Visão geral e individual", icon: "◔" },
 ];
 
 export default function Home() {
@@ -68,6 +68,7 @@ export default function Home() {
       <a className="skip-link" href="#main">
         Pular para o conteúdo
       </a>
+
       <header className="topbar">
         <a className="brand" href="/" aria-label="WiseNet AI, início">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -83,67 +84,85 @@ export default function Home() {
             <i />
             Cisco IOS · Zabbix · PI III
           </span>
-          <button
-            type="button"
-            className="theme-btn"
-            onClick={toggleTheme}
-            aria-label={theme === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
-          >
-            {theme === "light" ? "🌙 Modo escuro" : "☀ Modo claro"}
-          </button>
-          <button
-            type="button"
-            className="notify-btn"
-            onClick={() => setNotifyOpen(true)}
-            aria-label="Abrir central de notificações"
-          >
-            Notificações
-            {criticalCount > 0 && <span className="badge-count">{criticalCount}</span>}
-          </button>
-          {/* Ponto de extensão Bloco 2 (#7): Botão "Configurar LLM" (BYOK) */}
+          <span className="prototype">MVP C3</span>
         </div>
       </header>
 
-      <main id="main">
-        <div className="page-heading">
-          <div>
-            <p className="breadcrumb">Observabilidade de Redes · Especialista Cisco IOS + Zabbix</p>
-            <h1>Do alerta à causa provável.</h1>
-            <p className="lead">
-              Detecção híbrida (ML do PI III + IsolationForest), RAG Cisco IOS, gestão de triggers Zabbix em linguagem
-              natural, Chat Operacional com Tool Calling e Painel BI.
-            </p>
+      <div className="app-shell">
+        <main id="main" className="app-content">
+          <div className="page-heading">
+            <div>
+              <p className="breadcrumb">Observabilidade de Redes · Especialista Cisco IOS + Zabbix</p>
+              <h1>Do alerta à causa provável.</h1>
+              <p className="lead">
+                Detecção híbrida (ML do PI III + IsolationForest), RAG Cisco IOS, gestão de triggers Zabbix em linguagem
+                natural, Chat Operacional com Tool Calling e Painel BI.
+              </p>
+            </div>
           </div>
-          <span className="prototype">MVP C3</span>
-        </div>
 
-        <nav className="tabs" role="tablist" aria-label="Módulos do WiseNet AI">
-          {TABS.map((tab) => (
+          <div role="tabpanel">
+            {activeTab === "diagnose" && <DiagnoseTab desktopEnabled={desktopEnabled} />}
+            {activeTab === "chat" && <ChatTab initialQuery={chatSeed} desktopEnabled={desktopEnabled} />}
+            {activeTab === "triggers" && <TriggersTab />}
+            {activeTab === "bi" && <BiTab onInvestigateInChat={investigateInChat} />}
+          </div>
+
+          <footer>
+            WiseNet AI — Projeto Integrador IV (FAESA 2026/2)
+            <span>Diagnóstico consultivo · LGPD / Anonimização ativa · Comandos somente leitura</span>
+          </footer>
+        </main>
+
+        {/* Barra lateral de navegação principal à direita */}
+        <aside className="right-sidebar" aria-label="Menu principal">
+          <div className="sidebar-group">
+            <p className="sidebar-title">Módulos</p>
+            <nav className="sidebar-nav" role="tablist" aria-orientation="vertical">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={activeTab === tab.id}
+                  className={activeTab === tab.id ? "nav-item active" : "nav-item"}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <span className="nav-icon" aria-hidden="true">
+                    {tab.icon}
+                  </span>
+                  <span className="nav-text">
+                    <strong>{tab.label}</strong>
+                    <small>{tab.desc}</small>
+                  </span>
+                </button>
+              ))}
+            </nav>
+          </div>
+
+          <div className="sidebar-group sidebar-tools">
+            <p className="sidebar-title">Ferramentas</p>
             <button
-              key={tab.id}
-              role="tab"
               type="button"
-              aria-selected={activeTab === tab.id}
-              className={activeTab === tab.id ? "tab active" : "tab"}
-              onClick={() => setActiveTab(tab.id)}
+              className="sidebar-action"
+              onClick={() => setNotifyOpen(true)}
+              aria-label="Abrir central de notificações"
             >
-              {tab.label}
+              <span>Notificações</span>
+              {criticalCount > 0 && <span className="badge-count">{criticalCount}</span>}
             </button>
-          ))}
-        </nav>
-
-        <div role="tabpanel">
-          {activeTab === "diagnose" && <DiagnoseTab desktopEnabled={desktopEnabled} />}
-          {activeTab === "chat" && <ChatTab initialQuery={chatSeed} desktopEnabled={desktopEnabled} />}
-          {activeTab === "triggers" && <TriggersTab />}
-          {activeTab === "bi" && <BiTab onInvestigateInChat={investigateInChat} />}
-        </div>
-
-        <footer>
-          WiseNet AI — Projeto Integrador IV (FAESA 2026/2)
-          <span>Diagnóstico consultivo · LGPD / Anonimização ativa · Comandos somente leitura</span>
-        </footer>
-      </main>
+            <button
+              type="button"
+              className="sidebar-action"
+              onClick={toggleTheme}
+              aria-label={theme === "light" ? "Ativar modo escuro" : "Ativar modo claro"}
+            >
+              <span>{theme === "light" ? "🌙 Modo escuro" : "☀ Modo claro"}</span>
+            </button>
+            {/* Ponto de extensão Bloco 2 (#7): Botão "Configurar LLM" (BYOK) */}
+          </div>
+        </aside>
+      </div>
 
       <NotificationsModal
         open={notifyOpen}

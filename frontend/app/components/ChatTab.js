@@ -5,7 +5,7 @@ import TransparencyCard from "./TransparencyCard";
 import CodeTerminal from "./CodeTerminal";
 import { BrandMark, Icon } from "./Icons";
 import { triggerDesktopNotification } from "./NotificationsModal";
-import { getLlmHeaders } from "../lib/llmHeaders";
+import { extractLlmErrorDetail, getLlmHeaders } from "../lib/llmHeaders";
 
 const QUICK_BADGES = [
   { label: "Saúde SW-IND-01 (48h)", text: "Quero ver a saúde do switch SW-IND-01 nos últimos 2 dias", window: 48 },
@@ -86,7 +86,9 @@ export default function ChatTab({ initialQuery, desktopEnabled }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(CHAT_ERRORS[data.error] || "Não foi possível consultar o Chat Operacional.");
+        const detail = extractLlmErrorDetail(res);
+        const baseMsg = CHAT_ERRORS[data.error] || "Não foi possível consultar o Chat Operacional.";
+        throw new Error(detail ? `${detail}` : baseMsg);
       }
       setMessages((prev) => [
         ...prev,

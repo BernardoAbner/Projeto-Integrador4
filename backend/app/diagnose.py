@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import hashlib
 import ipaddress
 import json
+import logging
 import os
 import re
 import time
@@ -17,11 +18,13 @@ from .anonymize import MAC, Anonymizer
 from .models import Anomaly, Diagnosis, Metric
 from .rag import metric_query, retrieve_with_scores
 
+logger = logging.getLogger("wisenet.llm")
+
 API_BASE = "https://api.groq.com/openai/v1"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
 DEFAULT_MODEL_CACHE_TTL = 600.0
 MAX_TOKENS = 2300
-TIMEOUT_SECONDS = 40
+TIMEOUT_SECONDS = 60
 
 # Allowlist fechada de provedores oficiais compatíveis com OpenAI (proteção contra SSRF).
 LLM_PROVIDER_ALLOWLIST: dict[str, dict] = {
@@ -198,8 +201,16 @@ def probe_llm_connection(llm_config: LLMConfig | None = None, *, client=None) ->
             "available_models_count": len(ids),
             "latency_ms": round((time.perf_counter() - started) * 1000, 1),
         }
-    except httpx.RequestError:
-        raise DiagnosisError("llm_unavailable", 502) from None
+    except httpx.TimeoutException:
+        logger.warning("Timeout chamando provedor=%s modelo=%s", provider, model)
+        raise DiagnosisError(
+            "llm_unavailable",
+            502,
+            detail=f"Tempo limite ({TIMEOUT_SECONDS}s) excedido aguardando resposta de {provider}/{model}. Tente um modelo mais rápido (ex.: gemini-2.5-flash).",
+        ) from None
+    except httpx.RequestError as exc:
+        logger.warning("Erro de rede chamando provedor=%s modelo=%s: %s", provider, model, type(exc).__name__)
+        raise DiagnosisError("llm_unavailable", 502, detail=f"Erro de conexão com {provider}: {type(exc).__name__}.") from None
     except (ValueError, KeyError, TypeError):
         raise DiagnosisError("llm_invalid_response", 502) from None
     finally:
@@ -345,8 +356,16 @@ def call_llm_json(
             latency_ms=elapsed_ms,
         )
         return strip_json_fences(result["choices"][0]["message"]["content"])
-    except httpx.RequestError:
-        raise DiagnosisError("llm_unavailable", 502) from None
+    except httpx.TimeoutException:
+        logger.warning("Timeout chamando provedor=%s modelo=%s", provider, model)
+        raise DiagnosisError(
+            "llm_unavailable",
+            502,
+            detail=f"Tempo limite ({TIMEOUT_SECONDS}s) excedido aguardando resposta de {provider}/{model}. Tente um modelo mais rápido (ex.: gemini-2.5-flash).",
+        ) from None
+    except httpx.RequestError as exc:
+        logger.warning("Erro de rede chamando provedor=%s modelo=%s: %s", provider, model, type(exc).__name__)
+        raise DiagnosisError("llm_unavailable", 502, detail=f"Erro de conexão com {provider}: {type(exc).__name__}.") from None
     except (ValueError, KeyError, IndexError, TypeError):
         raise DiagnosisError("llm_invalid_response", 502) from None
     finally:
@@ -355,10 +374,11 @@ def call_llm_json(
 
 
 class DiagnosisError(Exception):
-    def __init__(self, code: str, status_code: int = 502):
+    def __init__(self, code: str, status_code: int = 502, detail: str | None = None):
         super().__init__(code)
         self.code = code
         self.status_code = status_code
+        self.detail = detail
 
 
 class Completion(BaseModel):
@@ -377,11 +397,35 @@ def refusal() -> Diagnosis:
                      steps=[], powershell="", sources=[], refused=True)
 
 
+def _extract_provider_error(response) -> str:
+    try:
+        body = response.json()
+        if isinstance(body, dict):
+            err = body.get("error")
+            if isinstance(err, dict) and err.get("message"):
+                return str(err["message"])[:220]
+            if isinstance(err, str):
+                return err[:220]
+            if body.get("message"):
+                return str(body["message"])[:220]
+        elif isinstance(body, list) and body and isinstance(body[0], dict):
+            err = body[0].get("error", {})
+            if isinstance(err, dict) and err.get("message"):
+                return str(err["message"])[:220]
+    except Exception:
+        pass
+    return f"HTTP {response.status_code}"
+
+
 def check_status(response):
     if response.status_code == 429:
-        raise DiagnosisError("llm_rate_limited", 429)
+        msg = _extract_provider_error(response)
+        logger.warning("LLM rate limited (429): %s", msg)
+        raise DiagnosisError("llm_rate_limited", 429, detail=f"Limite de cota/taxa atingido (HTTP 429): {msg}")
     if response.status_code >= 400:
-        raise DiagnosisError("llm_unavailable", 502)
+        msg = _extract_provider_error(response)
+        logger.warning("LLM HTTP %s: %s", response.status_code, msg)
+        raise DiagnosisError("llm_unavailable", 502, detail=f"Provedor retornou HTTP {response.status_code}: {msg}")
 
 
 def _cache_ttl() -> float:
@@ -416,7 +460,12 @@ def verify_model(client, headers: dict, model: str, *, base_url: str = API_BASE,
             if mid.startswith("models/"):
                 available_ids.add(mid.removeprefix("models/"))
     if model not in available_ids and model.removeprefix("models/") not in available_ids:
-        raise DiagnosisError("llm_unavailable", 502)
+        logger.warning("Modelo '%s' não encontrado em %s/models (%d modelos)", model, base_url, len(available_ids))
+        raise DiagnosisError(
+            "llm_unavailable",
+            502,
+            detail=f"O modelo '{model}' não está disponível para esta chave/provedor. Tente outro modelo sugerido (ex.: gemini-2.5-flash).",
+        )
     if ttl > 0:
         store[cache_key] = now + ttl
 

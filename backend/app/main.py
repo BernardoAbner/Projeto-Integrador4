@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import os
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -92,12 +93,16 @@ app.add_middleware(
         "X-LLM-Api-Key",
         "X-Webhook-Token",
     ],
+    expose_headers=["X-LLM-Error-Detail"],
 )
 
 
 @app.exception_handler(DiagnosisError)
 async def diagnosis_error(_request: Request, exc: DiagnosisError):
-    return JSONResponse(status_code=exc.status_code, content={"error": exc.code, "fields": {}})
+    headers = {}
+    if exc.detail:
+        headers["X-LLM-Error-Detail"] = quote(str(exc.detail)[:300], safe="")
+    return JSONResponse(status_code=exc.status_code, content={"error": exc.code, "fields": {}}, headers=headers)
 
 
 @app.exception_handler(RequestValidationError)

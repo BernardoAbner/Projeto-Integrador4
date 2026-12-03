@@ -176,8 +176,11 @@ export default function LlmSettingsTab() {
         throw new Error(msg);
       }
       setStatusMsg({
-        type: "ok",
-        text: `Conexão validada! Provedor: ${data.provider} · Modelo: ${data.model} (${data.latency_ms} ms · ${data.available_models_count} modelos listados).`,
+        type: data.model_verified === false ? "err" : "ok",
+        text:
+          data.model_verified === false
+            ? `Chave aceita (${data.available_models_count} modelos listados), mas o modelo '${data.model}' não apareceu na lista do provedor. Selecione outro modelo (ex.: gemini-2.5-flash).`
+            : `Conexão validada! Provedor: ${data.provider} · Modelo: ${data.model} (${data.latency_ms} ms · ${data.available_models_count} modelos listados).`,
       });
     } catch (err) {
       setStatusMsg({ type: "err", text: err.message });

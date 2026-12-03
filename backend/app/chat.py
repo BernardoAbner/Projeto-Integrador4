@@ -366,8 +366,18 @@ def run_operational_chat(
                 "source_scores": source_scores,
             },
         }
-    except httpx.RequestError:
-        raise DiagnosisError("llm_unavailable", 502) from None
+    except httpx.TimeoutException:
+        raise DiagnosisError(
+            "llm_unavailable",
+            502,
+            detail=f"Tempo limite ({TIMEOUT_SECONDS}s) excedido aguardando resposta de {provider_name}/{model}. Tente um modelo mais rápido (ex.: gemini-2.5-flash).",
+        ) from None
+    except httpx.RequestError as exc:
+        raise DiagnosisError(
+            "llm_unavailable",
+            502,
+            detail=f"Erro de conexão com {provider_name}: {type(exc).__name__}.",
+        ) from None
     except (ValidationError, ValueError, KeyError, IndexError, TypeError):
         raise DiagnosisError("llm_invalid_response", 502) from None
     finally:

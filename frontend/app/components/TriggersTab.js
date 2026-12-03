@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
 import CodeTerminal from "./CodeTerminal";
 import { Icon } from "./Icons";
-import { getLlmHeaders } from "../lib/llmHeaders";
+import { extractLlmErrorDetail, getLlmHeaders } from "../lib/llmHeaders";
 
 const TRIGGER_ERRORS = {
   llm_rate_limited: "Limite de requisições do provedor de IA atingido. Aguarde alguns segundos e tente novamente.",
@@ -67,7 +67,10 @@ export default function TriggersTab() {
         body: JSON.stringify({ instruction: instruction.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(TRIGGER_ERRORS[data.error] || "Não foi possível gerar a proposta.");
+      if (!res.ok) {
+        const detail = extractLlmErrorDetail(res);
+        throw new Error(detail || TRIGGER_ERRORS[data.error] || "Não foi possível gerar a proposta.");
+      }
       setProposal(data);
     } catch (err) {
       setError(err.message);
@@ -114,7 +117,9 @@ export default function TriggersTab() {
       });
       const data = await res.json();
       if (!res.ok) {
-        const msg = Object.values(data.fields || {})[0] || TRIGGER_ERRORS[data.error] || "Falha ao traduzir trigger.";
+        const detail = extractLlmErrorDetail(res);
+        const msg =
+          detail || Object.values(data.fields || {})[0] || TRIGGER_ERRORS[data.error] || "Falha ao traduzir trigger.";
         throw new Error(msg);
       }
       setTranslation(data);

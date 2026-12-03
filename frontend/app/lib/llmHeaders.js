@@ -48,3 +48,12 @@ export function getLlmHeaders() {
   }
   return headers;
 }
+
+export function extractLlmErrorDetail(response) {
+  try {
+    const raw = response?.headers?.get("X-LLM-Error-Detail");
+    return raw ? decodeURIComponent(raw) : "";
+  } catch {
+    return "";
+  }
+}

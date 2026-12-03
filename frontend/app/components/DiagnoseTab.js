@@ -5,7 +5,7 @@ import TransparencyCard from "./TransparencyCard";
 import CodeTerminal from "./CodeTerminal";
 import { Icon } from "./Icons";
 import { triggerDesktopNotification } from "./NotificationsModal";
-import { getLlmHeaders } from "../lib/llmHeaders";
+import { extractLlmErrorDetail, getLlmHeaders } from "../lib/llmHeaders";
 
 const ERRORS = {
   llm_rate_limited:
@@ -261,7 +261,9 @@ export default function DiagnoseTab({ desktopEnabled }) {
       });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(ERRORS[data.error] || "O servidor não conseguiu concluir a análise. Tente novamente.");
+        const detail = extractLlmErrorDetail(response);
+        const baseMsg = ERRORS[data.error] || "O servidor não conseguiu concluir a análise. Tente novamente.";
+        throw new Error(detail ? `${detail}` : baseMsg);
       }
       setResult(data);
       if (desktopEnabled && data.anomaly?.detected) {

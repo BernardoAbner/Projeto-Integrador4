@@ -32,4 +32,4 @@ services:
         fromService:
           type: web
           name: wisenet-ai-backend
-          property: hostport
+          property: host

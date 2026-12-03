@@ -120,3 +120,36 @@ def test_gemini_models_prefix_and_json_fences():
         raw = call_llm_json("sys", {"q": 1}, client=fake, llm_config=cfg)
     assert raw == '{"ok": true}'
     assert strip_json_fences("```json\n{\"a\": 1}\n```") == '{"a": 1}'
+
+
+def test_probe_returns_live_chat_models_and_recommendations():
+    from app.diagnose import LLMConfig, probe_llm_connection
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"id": "models/text-embedding-004"},
+                    {"id": "models/imagen-3.0-generate"},
+                    {"id": "models/gemini-2.5-flash"},
+                    {"id": "models/gemini-2.5-flash-lite"},
+                    {"id": "models/gemini-2.0-flash"},
+                ]
+            },
+        )
+
+    cfg = LLMConfig(
+        provider="gemini",
+        model="gemini-2.5-flash",
+        api_key="AIza-fake-key",
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+    )
+    with httpx.Client(transport=httpx.MockTransport(handler)) as fake:
+        info = probe_llm_connection(cfg, client=fake)
+    assert info["ok"] is True
+    assert info["model_verified"] is True
+    assert "text-embedding-004" not in info["available_models"]
+    assert "imagen-3.0-generate" not in info["available_models"]
+    assert info["recommended_models"][0]["id"] == "gemini-2.5-flash"
+    assert len(info["available_models"]) == 3

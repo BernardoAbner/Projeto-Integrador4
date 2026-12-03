@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "./Icons";
-import { clearLlmConfig, getLlmHeaders, readLlmConfig, saveLlmConfig } from "../lib/llmHeaders";
+import { clearLlmConfig, readLlmConfig, saveLlmConfig } from "../lib/llmHeaders";
 
 const MODULE_LABELS = {
   diagnose: "Diagnóstico Cisco & PI III",
@@ -96,6 +96,7 @@ export default function LlmSettingsTab() {
   const [showKey, setShowKey] = useState(false);
   const [dailyBudget, setDailyBudget] = useState(100000);
   const [testing, setTesting] = useState(false);
+  const [liveModels, setLiveModels] = useState({ provider: "", recommended: [], available: [] });
   const [statusMsg, setStatusMsg] = useState({ type: "", text: "" });
   const [usage, setUsage] = useState({
     kpis: { calls: 0, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, avg_tokens_per_call: 0, avg_latency_ms: 0 },
@@ -118,19 +119,72 @@ export default function LlmSettingsTab() {
 
   useEffect(() => {
     const saved = readLlmConfig();
-    setProvider(saved.provider || "groq");
-    setModel(saved.model || "openai/gpt-oss-120b");
-    setApiKey(saved.apiKey || "");
+    const initialProvider = saved.provider || "groq";
+    const initialModel = saved.model || "openai/gpt-oss-120b";
+    const initialKey = saved.apiKey || "";
+    setProvider(initialProvider);
+    setModel(initialModel);
+    setApiKey(initialKey);
     refreshData();
+    if (initialKey.trim()) {
+      fetchLiveModels({ provider: initialProvider, model: initialModel, apiKey: initialKey, silent: true });
+    }
   }, []);
 
   const activeProviderObj = providersMeta.providers.find((p) => p.id === provider);
+
+  async function fetchLiveModels({ provider: p, model: m, apiKey: k, silent = false }) {
+    setTesting(true);
+    if (!silent) setStatusMsg({ type: "", text: "" });
+    try {
+      const headers = {};
+      if (k && k.trim()) {
+        headers["X-LLM-Provider"] = p || "groq";
+        if (m && m.trim()) headers["X-LLM-Model"] = m.trim();
+        headers["X-LLM-Api-Key"] = k.trim();
+      }
+      const res = await fetch("/api/llm/test", { method: "POST", headers });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg =
+          Object.values(data.fields || {})[0] ||
+          "Falha ao consultar modelos na API. Verifique o token, o provedor escolhido e a conexão.";
+        throw new Error(msg);
+      }
+      const rec = Array.isArray(data.recommended_models) ? data.recommended_models : [];
+      const avail = Array.isArray(data.available_models) ? data.available_models : [];
+      setLiveModels({ provider: data.provider || p, recommended: rec, available: avail });
+      if (!data.model_verified && rec.length > 0 && !silent) {
+        setStatusMsg({
+          type: "err",
+          text: `Chave aceita (${avail.length} modelos de chat carregados), mas '${data.model}' não consta na API. Escolha um dos modelos recomendados acima (ex.: ${rec[0].id}).`,
+        });
+      } else if (!silent) {
+        setStatusMsg({
+          type: "ok",
+          text: `Conexão validada! ${avail.length} modelos de chat carregados da API ${data.provider} (${data.latency_ms} ms).`,
+        });
+      }
+    } catch (err) {
+      if (!silent) setStatusMsg({ type: "err", text: err.message });
+    } finally {
+      setTesting(false);
+    }
+  }
 
   function handleProviderChange(nextId) {
     setProvider(nextId);
     const meta = providersMeta.providers.find((p) => p.id === nextId);
     if (meta) setModel(meta.default_model);
+    setLiveModels({ provider: "", recommended: [], available: [] });
     setStatusMsg({ type: "", text: "" });
+  }
+
+  function handleSelectModel(nextModel) {
+    setModel(nextModel);
+    if (apiKey.trim()) {
+      saveLlmConfig({ provider, model: nextModel, apiKey: apiKey.trim() });
+    }
   }
 
   function handleSave(e) {
@@ -142,8 +196,9 @@ export default function LlmSettingsTab() {
     saveLlmConfig({ provider, model: model.trim(), apiKey: apiKey.trim() });
     setStatusMsg({
       type: "ok",
-      text: `Credencial ativada na sessão (${provider} · ${model.trim()}). Todos os módulos já utilizam esta configuração.`,
+      text: `Credencial ativada na sessão (${provider} · ${model.trim()}). Carregando catálogo real de modelos da API…`,
     });
+    fetchLiveModels({ provider, model: model.trim(), apiKey: apiKey.trim(), silent: false });
   }
 
   function handleResetDefault() {
@@ -151,6 +206,7 @@ export default function LlmSettingsTab() {
     setApiKey("");
     setProvider("groq");
     setModel(providersMeta.server_default_model || "openai/gpt-oss-120b");
+    setLiveModels({ provider: "", recommended: [], available: [] });
     setStatusMsg({
       type: "ok",
       text: "Credencial de sessão removida. O console retornou à configuração padrão do servidor.",
@@ -158,35 +214,10 @@ export default function LlmSettingsTab() {
   }
 
   async function handleTestConnection() {
-    setTesting(true);
-    setStatusMsg({ type: "", text: "" });
-    try {
-      if (apiKey.trim()) {
-        saveLlmConfig({ provider, model: model.trim(), apiKey: apiKey.trim() });
-      }
-      const res = await fetch("/api/llm/test", {
-        method: "POST",
-        headers: { ...getLlmHeaders() },
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        const msg =
-          Object.values(data.fields || {})[0] ||
-          "Falha ao validar a chave. Verifique o token, o provedor escolhido e a conexão.";
-        throw new Error(msg);
-      }
-      setStatusMsg({
-        type: data.model_verified === false ? "err" : "ok",
-        text:
-          data.model_verified === false
-            ? `Chave aceita (${data.available_models_count} modelos listados), mas o modelo '${data.model}' não apareceu na lista do provedor. Selecione outro modelo (ex.: gemini-2.5-flash).`
-            : `Conexão validada! Provedor: ${data.provider} · Modelo: ${data.model} (${data.latency_ms} ms · ${data.available_models_count} modelos listados).`,
-      });
-    } catch (err) {
-      setStatusMsg({ type: "err", text: err.message });
-    } finally {
-      setTesting(false);
+    if (apiKey.trim()) {
+      saveLlmConfig({ provider, model: model.trim(), apiKey: apiKey.trim() });
     }
+    await fetchLiveModels({ provider, model: model.trim(), apiKey: apiKey.trim(), silent: false });
   }
 
   async function handleClearUsage() {
@@ -246,29 +277,91 @@ export default function LlmSettingsTab() {
           </div>
 
           <div>
-            <label htmlFor="llm-model">Identificador do Modelo</label>
-            <input
-              id="llm-model"
-              className="mono"
-              type="text"
-              value={model}
-              onChange={(e) => setModel(e.target.value)}
-              placeholder="Ex.: openai/gpt-oss-120b ou gpt-4o-mini"
-            />
-            {activeProviderObj?.suggested_models?.length > 0 && (
-              <div className="rag-scores" style={{ marginTop: 6 }}>
-                {activeProviderObj.suggested_models.map((m) => (
+            <label htmlFor="llm-model">
+              Modelo{" "}
+              {liveModels.provider === provider && liveModels.available.length > 0 && (
+                <span className="muted" style={{ fontWeight: 400 }}>
+                  ({liveModels.available.length} disponíveis na API)
+                </span>
+              )}
+            </label>
+            {liveModels.provider === provider && liveModels.available.length > 0 ? (
+              <select
+                id="llm-model"
+                className="mono"
+                value={liveModels.available.includes(model) ? model : ""}
+                onChange={(e) => {
+                  if (e.target.value) handleSelectModel(e.target.value);
+                }}
+              >
+                {!liveModels.available.includes(model) && (
+                  <option value="">{model ? `${model} (atual — fora da lista)` : "Selecione um modelo…"}</option>
+                )}
+                {liveModels.recommended.length > 0 && (
+                  <optgroup label="Recomendados para WiseNet AI (JSON + Tool Calling)">
+                    {liveModels.recommended.map((item) => (
+                      <option key={`rec-${item.id}`} value={item.id}>
+                        ★ {item.id} — {item.reason}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label={`Todos os modelos de chat da API (${liveModels.available.length})`}>
+                  {liveModels.available.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            ) : (
+              <input
+                id="llm-model"
+                className="mono"
+                type="text"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder="Ex.: gemini-2.5-flash ou openai/gpt-oss-120b"
+              />
+            )}
+
+            {liveModels.provider === provider && liveModels.recommended.length > 0 ? (
+              <div className="rag-scores" style={{ marginTop: 7 }}>
+                <span className="muted" style={{ fontSize: 11 }}>
+                  Recomendados:
+                </span>
+                {liveModels.recommended.map((item) => (
                   <button
-                    key={m}
+                    key={item.id}
                     type="button"
-                    className="chip-btn mono"
+                    className={`chip-btn mono ${model === item.id ? "chip-toggle active" : ""}`}
                     style={{ padding: "3px 8px", fontSize: 11 }}
-                    onClick={() => setModel(m)}
+                    title={item.reason}
+                    onClick={() => handleSelectModel(item.id)}
                   >
-                    {m}
+                    {item.id}
                   </button>
                 ))}
               </div>
+            ) : (
+              activeProviderObj?.suggested_models?.length > 0 && (
+                <div className="rag-scores" style={{ marginTop: 7 }}>
+                  <span className="muted" style={{ fontSize: 11 }}>
+                    Sugestões iniciais (teste a chave para listar todos da API):
+                  </span>
+                  {activeProviderObj.suggested_models.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className="chip-btn mono"
+                      style={{ padding: "3px 8px", fontSize: 11 }}
+                      onClick={() => handleSelectModel(m)}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              )
             )}
           </div>
 

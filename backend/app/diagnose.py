@@ -173,8 +173,100 @@ def llm_config_from_headers(
     )
 
 
+_NON_CHAT_TOKENS = (
+    "embedding",
+    "embed",
+    "whisper",
+    "tts",
+    "dall-e",
+    "imagen",
+    "veo",
+    "aqa",
+    "audio",
+    "realtime",
+    "transcribe",
+    "moderation",
+    "babbage",
+    "davinci",
+    "guard",
+    "lyria",
+    "robotics",
+    "computer-use",
+    "deep-research",
+    "image",
+    "vision-only",
+)
+
+
+def _rank_live_models(raw_ids: list[str], provider: str) -> tuple[list[dict], list[str]]:
+    """Filtra modelos de chat reais da API e recomenda os mais propícios para JSON + Tool Calling."""
+    normalized = sorted({mid.removeprefix("models/") for mid in raw_ids if mid})
+    chat_models = [
+        mid for mid in normalized if not any(tok in mid.lower() for tok in _NON_CHAT_TOKENS)
+    ]
+    if not chat_models:
+        chat_models = normalized
+
+    def score_model(mid: str) -> tuple[int, str]:
+        low = mid.lower()
+        if provider == "gemini":
+            if low == "gemini-2.5-flash":
+                return (100, "Melhor equilíbrio entre velocidade, JSON estruturado e Tool Calling")
+            if low == "gemini-2.5-flash-lite":
+                return (92, "Ultra-rápido e econômico em cota gratuita")
+            if "flash" in low and ("3." in low or "2.5" in low) and "exp" not in low and "preview" not in low:
+                return (88, "Modelo Flash moderno com baixa latência")
+            if low == "gemini-2.0-flash":
+                return (82, "Alternativa estável caso o 2.5 esteja com alta demanda")
+            if "flash" in low and "lite" in low:
+                return (78, "Rápido e leve para consultas frequentes")
+            if "flash" in low and "preview" in low:
+                return (72, "Versão Flash recente (preview)")
+            if "pro" in low and ("3." in low or "2.5" in low) and "exp" not in low:
+                return (65, "Maior profundidade analítica (mais lento)")
+            return (20, "Disponível na API")
+        if provider == "groq":
+            if low == "openai/gpt-oss-120b":
+                return (100, "Padrão WiseNet · JSON rigoroso e alta precisão")
+            if low == "llama-3.3-70b-versatile":
+                return (95, "Excelente em Tool Calling e português")
+            if low == "llama-3.1-8b-instant":
+                return (88, "Ultra-rápido e ideal para alto volume")
+            if "llama-3.3" in low or "qwen" in low or "gpt-oss" in low:
+                return (80, "Bom desempenho em respostas estruturadas")
+            return (20, "Disponível na API")
+        if provider == "openai":
+            if low in ("gpt-4.1-mini", "gpt-4o-mini"):
+                return (98, "Melhor custo-benefício para JSON e Tool Calling")
+            if low in ("gpt-4.1", "gpt-4o"):
+                return (90, "Alta capacidade de raciocínio técnico")
+            if "mini" in low and ("gpt-4" in low or "gpt-5" in low):
+                return (84, "Rápido e estruturado")
+            return (20, "Disponível na API")
+        if provider == "openrouter":
+            if ":free" in low and ("llama-3.3" in low or "gemini" in low or "qwen" in low):
+                return (95, "Gratuito e indicado para Tool Calling / JSON")
+            if ":free" in low:
+                return (82, "Modelo gratuito na API OpenRouter")
+            if "gpt-4o-mini" in low or "gemini-2.5-flash" in low:
+                return (88, "Rápido e confiável em JSON")
+            return (20, "Disponível na API")
+        return (20, "Disponível na API")
+
+    scored = [(score_model(mid), mid) for mid in chat_models]
+    scored.sort(key=lambda item: (-item[0][0], item[1]))
+    recommended = [
+        {"id": mid, "reason": reason}
+        for (pts, reason), mid in scored
+        if pts >= 60
+    ][:5]
+    if not recommended:
+        recommended = [{"id": mid, "reason": "Disponível na API"} for mid in chat_models[:4]]
+    return recommended, chat_models
+
+
 def probe_llm_connection(llm_config: LLMConfig | None = None, *, client=None) -> dict:
-    """Valida se o token e o modelo configurados respondem corretamente no provedor."""
+    """Valida se o token e o modelo configurados respondem corretamente no provedor e lista modelos reais."""
     base_url, model, key = resolve_llm_config(llm_config)
     provider = llm_config.provider if llm_config else "groq"
     headers = {"Authorization": f"Bearer {key}"}
@@ -185,20 +277,25 @@ def probe_llm_connection(llm_config: LLMConfig | None = None, *, client=None) ->
         response = client.get(f"{base_url}/models", headers=headers, timeout=15)
         check_status(response)
         models_data = response.json().get("data", [])
+        raw_ids: list[str] = []
         ids = set()
         for entry in models_data:
             if isinstance(entry, dict) and entry.get("id"):
                 mid = str(entry["id"])
+                raw_ids.append(mid)
                 ids.add(mid)
                 if mid.startswith("models/"):
                     ids.add(mid.removeprefix("models/"))
+        recommended_models, available_models = _rank_live_models(raw_ids, provider)
         model_found = (model in ids or model.removeprefix("models/") in ids) if ids else True
         return {
             "ok": True,
             "provider": provider,
             "model": model,
             "model_verified": model_found,
-            "available_models_count": len(ids),
+            "available_models_count": len(available_models),
+            "recommended_models": recommended_models,
+            "available_models": available_models,
             "latency_ms": round((time.perf_counter() - started) * 1000, 1),
         }
     except httpx.TimeoutException:

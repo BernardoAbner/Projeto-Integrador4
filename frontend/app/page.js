@@ -253,17 +253,6 @@ export default function Home() {
       {/* Conteúdo principal com margem à esquerda da sidebar fixa */}
       <div className="app-shell">
         <main id="main" className="app-content">
-          <div className="page-heading">
-            <div>
-              <p className="breadcrumb">Observabilidade de Redes · Especialista Cisco IOS + Zabbix</p>
-              <h1>Do alerta à causa provável.</h1>
-              <p className="lead">
-                Detecção híbrida (ML do PI III + IsolationForest), RAG Cisco IOS, gestão de triggers Zabbix em linguagem
-                natural, Chat Operacional com Tool Calling e Painel BI.
-              </p>
-            </div>
-          </div>
-
           <div role="tabpanel">
             {activeTab === "diagnose" && <DiagnoseTab desktopEnabled={desktopEnabled} />}
             {activeTab === "chat" && <ChatTab initialQuery={chatSeed} desktopEnabled={desktopEnabled} />}

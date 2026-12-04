@@ -228,6 +228,19 @@ class TelemetryProvider(ABC):
     def get_port_series(self, target: str, port_name: str, *, window_hours: int = 3) -> list[Metric]:
         ...
 
+    def get_triggers(self, target: str | None = None, *, only_problems: bool = True) -> list[dict]:
+        """Triggers em problema (padrão: as ativas do switch bruto). O Zabbix sobrescreve com trigger.get."""
+        switches = [self.find_switch(target)] if target else [self.find_switch(s["hostname"]) for s in self.list_switches()]
+        return [
+            {**trig, "in_problem": True, "hosts": [sw["hostname"]]}
+            for sw in switches if sw
+            for trig in sw.get("active_triggers", [])
+        ]
+
+    def get_events(self, target: str, *, window_hours: int = 24) -> list[dict]:
+        """Eventos recentes do switch (o sandbox não guarda linha do tempo de eventos)."""
+        return []
+
 
 class SandboxTelemetryProvider(TelemetryProvider):
     """Implementação padrão sobre o parque Cisco simulado com 48h e dados sujos."""

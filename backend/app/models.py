@@ -1,6 +1,7 @@
+import ipaddress
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Scenario(BaseModel):
@@ -159,3 +160,56 @@ class NotificationSendRequest(BaseModel):
     webhook_url: str | None = None
     telegram_bot_token: str | None = None
     telegram_chat_id: str | None = None
+
+
+ZABBIX_SEVERITY_ALIASES = {
+    "0": "info", "not classified": "info", "1": "info", "information": "info", "info": "info",
+    "2": "warning", "warning": "warning", "3": "average", "average": "average",
+    "4": "high", "high": "high", "5": "disaster", "disaster": "disaster",
+}
+
+
+class ZabbixWebhookPayload(BaseModel):
+    """Alerta enviado pela Media Type Webhook do Zabbix (campos extras são ignorados)."""
+
+    model_config = ConfigDict(extra="ignore")
+    host: str = Field(min_length=1, max_length=255)
+    ip: str | None = Field(default=None, max_length=64)
+    trigger_id: str | None = Field(default=None, max_length=64)
+    trigger_name: str = Field(min_length=1, max_length=300)
+    severity: str = "high"
+    item_key: str | None = Field(default=None, max_length=255)
+    event_id: str | None = Field(default=None, max_length=64)
+    status: str = "PROBLEM"
+    port: str | None = Field(default=None, max_length=64)
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _severity(cls, value):
+        key = str(value).strip().lower()
+        if key not in ZABBIX_SEVERITY_ALIASES:
+            raise ValueError("Severidade desconhecida.")
+        return ZABBIX_SEVERITY_ALIASES[key]
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _status(cls, value):
+        token = str(value).strip().upper()
+        if token in {"PROBLEM", "1"}:
+            return "PROBLEM"
+        if token in {"RESOLVED", "OK", "0"}:
+            return "RESOLVED"
+        raise ValueError("Use PROBLEM ou RESOLVED.")
+
+    @field_validator("ip")
+    @classmethod
+    def _ip(cls, value):
+        if value in (None, ""):
+            return None
+        ipaddress.ip_address(value.strip())
+        return value.strip()
+
+
+class TelemetrySourceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["sandbox", "zabbix"]

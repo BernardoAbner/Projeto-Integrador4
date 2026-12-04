@@ -1,9 +1,13 @@
 from contextlib import asynccontextmanager
 import os
+import time
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, Form, Request, UploadFile
+from uuid import uuid4
+
+from fastapi import BackgroundTasks, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse
 
@@ -21,8 +25,10 @@ from app.models import (
     TriggerCreateRequest,
     TriggerProposeRequest,
     TriggerTranslateRequest,
+    TelemetrySourceRequest,
     TriggerUpdateRequest,
     UploadDiagnoseResponse,
+    ZabbixWebhookPayload,
 )
 from app.scenarios import (
     SCENARIOS,
@@ -57,7 +63,17 @@ from app.upload import (
     template_csv,
 )
 from app.pipeline import run_pipeline
-from app.telemetry import get_telemetry_provider
+from app.rag import retrieve
+from app.telemetry import SandboxTelemetryProvider, get_telemetry_provider, set_telemetry_provider
+from app.zabbix import (
+    ZabbixError,
+    ZabbixTelemetryProvider,
+    list_incidents,
+    port_from_trigger,
+    record_incident,
+    update_incident,
+    webhook_secret_ok,
+)
 from app.triggers import (
     CISCO_DISCOVERY_RULES,
     confirm_proposal,
@@ -78,9 +94,30 @@ def _cors_origins() -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
+def zabbix_configured() -> bool:
+    return bool(os.getenv("ZABBIX_URL") and os.getenv("ZABBIX_API_TOKEN"))
+
+
+def activate_telemetry_source(source: str) -> str:
+    """Troca o provedor ativo (Sandbox padrão ↔ Zabbix Real). Retorna o provider_name."""
+    if source == "zabbix":
+        provider = ZabbixTelemetryProvider.from_env()
+        provider.ping()  # falha cedo (502) se o Zabbix estiver inacessível
+    else:
+        provider = SandboxTelemetryProvider()
+    set_telemetry_provider(provider)
+    return provider.provider_name
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     initialize_detector()
+    if os.getenv("TELEMETRY_SOURCE", "sandbox").lower() == "zabbix" and zabbix_configured():
+        try:
+            activate_telemetry_source("zabbix")
+        except (ZabbixError, ValueError):
+            # Deploy público segue no Sandbox se o Zabbix não responder na subida.
+            set_telemetry_provider(SandboxTelemetryProvider())
     yield
 
 
@@ -114,6 +151,11 @@ async def diagnosis_error(_request: Request, exc: DiagnosisError):
     if exc.detail:
         headers["X-LLM-Error-Detail"] = quote(str(exc.detail)[:300], safe="")
     return JSONResponse(status_code=exc.status_code, content={"error": exc.code, "fields": {}}, headers=headers)
+
+
+@app.exception_handler(ZabbixError)
+async def zabbix_error(_request: Request, exc: ZabbixError):
+    return JSONResponse(status_code=502, content={"error": exc.code, "fields": {"zabbix": exc.detail[:200]}})
 
 
 @app.exception_handler(RequestValidationError)
@@ -553,3 +595,124 @@ def api_send_notification(payload: NotificationSendRequest):
             status_code=422,
             content={"error": "invalid_notification_target", "fields": {"target": str(exc)}},
         )
+
+
+# --------------------------------------------------------------------------- C3-S4 · Zabbix Real
+
+
+@app.get("/api/telemetry/source")
+def api_get_telemetry_source():
+    provider = get_telemetry_provider()
+    return {
+        "active": "zabbix" if provider.provider_name == "zabbix" else "sandbox",
+        "provider": provider.provider_name,
+        "zabbix_configured": zabbix_configured(),
+        "options": [
+            {"id": "sandbox", "label": "Modo Sandbox (Parque Simulado)", "available": True},
+            {"id": "zabbix", "label": "Zabbix Real (API JSON-RPC)", "available": zabbix_configured()},
+        ],
+    }
+
+
+@app.put("/api/telemetry/source")
+def api_put_telemetry_source(payload: TelemetrySourceRequest):
+    if payload.source == "zabbix" and not zabbix_configured():
+        return JSONResponse(
+            status_code=422,
+            content={"error": "zabbix_not_configured", "fields": {"source": "Defina ZABBIX_URL e ZABBIX_API_TOKEN no servidor."}},
+        )
+    activate_telemetry_source(payload.source)
+    return api_get_telemetry_source()
+
+
+@app.get("/api/fleet/switches/{target}/events")
+def api_switch_events(target: str, window_hours: int = 24):
+    provider = get_telemetry_provider()
+    return {"provider": provider.provider_name, "events": provider.get_events(target, window_hours=window_hours)}
+
+
+@app.get("/api/fleet/triggers")
+def api_fleet_triggers(target: str | None = None):
+    """Triggers em estado de problema no provedor ativo (trigger.get no Zabbix)."""
+    provider = get_telemetry_provider()
+    return {"provider": provider.provider_name, "triggers": provider.get_triggers(target)}
+
+
+def _process_zabbix_alert(incident_id: str, alert: dict) -> None:
+    """Executado em segundo plano: série da porta + detector híbrido + regras + RAG Cisco + LLM."""
+    provider = get_telemetry_provider()
+    target = alert["host"] or alert.get("ip") or ""
+    port = alert.get("port") or port_from_trigger(alert["trigger_name"])
+    sources = retrieve(f"Cisco IOS {alert['trigger_name']} {alert.get('item_key') or ''}")
+    update_incident(incident_id, sources=[src.model_dump() for src in sources])
+    try:
+        metrics = provider.get_port_series(target, port) if port else []
+        if not metrics:
+            update_incident(incident_id, status="rag_only",
+                            note="Série da porta indisponível; incidente registrado com fontes Cisco.")
+            return
+        raw = provider.find_switch(target)
+        critical = bool(raw and any(p["name"].lower() == port.lower() and p.get("critical") for p in raw["ports"]))
+        context = {"device": raw["hostname"] if raw else alert["host"], "interface": port}
+        if alert.get("ip"):
+            context["ip"] = alert["ip"]
+        usage: dict = {}
+        result = run_pipeline(
+            metrics,
+            rules_config=rule_config_for(sample_interval_minutes=5, critical_port=critical),
+            context=context,
+            usage=usage,
+        )
+        update_incident(
+            incident_id,
+            status="diagnosed",
+            port=port,
+            critical_port=critical,
+            anomaly=result.anomaly.model_dump(),
+            rule_alerts=usage.get("rule_alerts", []),
+            diagnosis=result.diagnosis.model_dump() if result.diagnosis else None,
+            cisco_commands=usage.get("cisco_commands") or suggest_cisco_commands(metrics, interface=port),
+        )
+    except DiagnosisError as exc:
+        update_incident(incident_id, status="diagnosis_failed", error=exc.code)
+    except ZabbixError as exc:
+        update_incident(incident_id, status="zabbix_unavailable", error=exc.code)
+
+
+@app.post("/api/webhooks/zabbix")
+async def api_zabbix_webhook(request: Request, background: BackgroundTasks):
+    """Recebe alertas da Media Type Webhook do Zabbix e dispara diagnóstico + RAG Cisco."""
+    # O segredo é checado ANTES de ler o corpo: requisição sem token nem chega à validação.
+    if not webhook_secret_ok(request.headers.get("X-Webhook-Token")):
+        return JSONResponse(
+            status_code=401,
+            content={"error": "unauthorized", "fields": {"X-Webhook-Token": "Token inválido ou ausente."}},
+        )
+    try:
+        body = await request.json()
+        alert = ZabbixWebhookPayload.model_validate(body)
+    except ValidationError as exc:
+        fields = {".".join(str(p) for p in err["loc"]) or "body": err["msg"] for err in exc.errors()}
+        return JSONResponse(status_code=422, content={"error": "validation_error", "fields": fields})
+    except ValueError:
+        return JSONResponse(status_code=422, content={"error": "validation_error", "fields": {"body": "JSON inválido."}})
+
+    data = alert.model_dump()
+    alert_status = data.pop("status")
+    incident = record_incident({
+        **data,
+        "incident_id": uuid4().hex[:12],
+        "received_at": int(time.time()),
+        "source": "zabbix_webhook",
+        "alert_status": alert_status,
+        "status": "resolved" if alert_status == "RESOLVED" else "queued",
+    })
+    if alert.status == "PROBLEM":
+        background.add_task(_process_zabbix_alert, incident["incident_id"], alert.model_dump())
+    return {"accepted": True, "incident_id": incident["incident_id"], "status": incident["status"]}
+
+
+@app.get("/api/incidents")
+def api_incidents(limit: int = 20):
+    """Incidentes recentes recebidos pelo webhook (memória do processo, últimos 50)."""
+    return {"incidents": list_incidents(max(1, min(limit, 50)))}

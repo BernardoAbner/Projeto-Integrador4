@@ -101,6 +101,10 @@ class EnrichedDiagnoseResponse(DiagnoseResponse):
     transparency: TransparencyMeta = Field(default_factory=TransparencyMeta)
 
 
+class UploadDiagnoseResponse(EnrichedDiagnoseResponse):
+    upload: dict = Field(default_factory=dict)
+
+
 class TriggerCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=3, max_length=200)

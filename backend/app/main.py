@@ -2,10 +2,10 @@ from contextlib import asynccontextmanager
 import os
 from urllib.parse import quote
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.models import (
     ChatRequest,
@@ -22,6 +22,7 @@ from app.models import (
     TriggerProposeRequest,
     TriggerTranslateRequest,
     TriggerUpdateRequest,
+    UploadDiagnoseResponse,
 )
 from app.scenarios import (
     SCENARIOS,
@@ -45,7 +46,16 @@ from app.diagnose import (
     suggest_cisco_commands,
 )
 from app.notifications import send_notification
-from app.rules import PreventiveRulesUpdate, get_rules_settings, update_rules_settings
+from app.rules import PreventiveRulesUpdate, get_rules_settings, rule_config_for, update_rules_settings
+from app.upload import (
+    MAX_UPLOAD_BYTES,
+    UploadError,
+    cli_query,
+    cli_signals_to_metrics,
+    parse_cli_output,
+    parse_telemetry_file,
+    template_csv,
+)
 from app.pipeline import run_pipeline
 from app.telemetry import get_telemetry_provider
 from app.triggers import (
@@ -212,6 +222,11 @@ def diagnose_cisco(payload: DiagnoseRequest, request: Request):
                 "fields": {"scenario_id": "Cenário desconhecido."},
             },
         )
+    return EnrichedDiagnoseResponse(**_enrichment(base, usage))
+
+
+def _enrichment(base: DiagnoseResponse, usage: dict) -> dict:
+    """Campos C3 comuns: CLI Cisco read-only, detalhes de ML/regras e Transparência da IA."""
     cisco_cmds = usage.get("cisco_commands") or (
         suggest_cisco_commands(base.metrics, pi3_class=usage.get("predicted_class"))
         if base.anomaly.detected
@@ -231,13 +246,99 @@ def diagnose_cisco(payload: DiagnoseRequest, request: Request):
         "predicted_class": usage.get("predicted_class"),
         "rule_alerts": usage.get("rule_alerts", []),
     }
-    return EnrichedDiagnoseResponse(
-        metrics=base.metrics,
-        anomaly=base.anomaly,
-        diagnosis=base.diagnosis,
-        cisco_commands=cisco_cmds,
-        ml_details=ml_details,
-        transparency=transparency,
+    return {
+        "metrics": base.metrics,
+        "anomaly": base.anomaly,
+        "diagnosis": base.diagnosis,
+        "cisco_commands": cisco_cmds,
+        "ml_details": ml_details,
+        "transparency": transparency,
+    }
+
+
+def _upload_error(exc: UploadError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"error": "invalid_upload", "fields": {exc.field_name: exc.message}})
+
+
+@app.post(
+    "/api/diagnose/upload", response_model=UploadDiagnoseResponse,
+    responses={status: {"model": ErrorResponse} for status in (422, 429, 502)},
+)
+def diagnose_upload(
+    request: Request,
+    file: UploadFile | None = File(default=None),
+    cli_output: str | None = Form(default=None),
+    device: str | None = Form(default=None),
+    interface: str | None = Form(default=None),
+    critical_port: bool = Form(default=False),
+    sample_interval_minutes: int = Form(default=1, ge=1, le=60),
+):
+    """Analisa dados próprios: CSV/JSON (6 colunas ou 15 features SNMP) e/ou log colado de CLI."""
+    try:
+        llm_config = _extract_llm_config(request)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"error": "invalid_llm_provider", "fields": {"provider": str(exc)}})
+
+    has_cli = bool(cli_output and cli_output.strip())
+    if file is None and not has_cli:
+        return _upload_error(UploadError("file", "Envie um arquivo CSV/JSON ou cole a saída de um comando."))
+
+    try:
+        parsed = None
+        if file is not None:
+            raw = file.file.read(MAX_UPLOAD_BYTES + 1)
+            parsed = parse_telemetry_file(file.filename or "", raw)
+        signals = parse_cli_output(cli_output) if has_cli else None
+    except UploadError as exc:
+        return _upload_error(exc)
+
+    context: dict = {}
+    if device:
+        context["device"] = device.strip()
+    if interface or (signals and signals.get("interface")):
+        context["interface"] = (interface or signals["interface"]).strip()
+    if signals and signals.get("ip"):
+        context["ip"] = signals["ip"]
+
+    if parsed is not None:
+        metrics, snmp_rows = parsed.metrics, parsed.snmp_rows
+        interval = sample_interval_minutes
+    else:
+        metrics, snmp_rows = cli_signals_to_metrics(signals), None
+        interval = 1
+    query = cli_query(signals) if (signals and parsed is None) else None
+
+    usage: dict = {}
+    base = run_pipeline(
+        metrics,
+        snmp_rows=snmp_rows,
+        rules_config=rule_config_for(sample_interval_minutes=interval, critical_port=critical_port),
+        context=context or None,
+        query=query,
+        usage=usage,
+        llm_config=llm_config,
+    )
+    upload_info: dict = {"file": parsed.summary() if parsed else None, "cli": None}
+    if signals:
+        # Devolve só sinais estruturados; o IP do log fica fora da resposta.
+        upload_info["cli"] = {k: v for k, v in signals.items() if k != "ip"} | {"ip_detected": "ip" in signals}
+        if parsed is None:
+            upload_info["cli"]["note"] = (
+                "Leitura pontual convertida em 2 amostras (baseline + contadores atuais) para o detector."
+            )
+    return UploadDiagnoseResponse(**_enrichment(base, usage), upload=upload_info)
+
+
+@app.get("/api/diagnose/upload/template")
+def diagnose_upload_template(format: str = "simple"):
+    """Modelos de CSV para download (format=simple ou format=snmp15)."""
+    if format not in {"simple", "snmp15"}:
+        return JSONResponse(status_code=422, content={"error": "invalid_template", "fields": {"format": "Use simple ou snmp15."}})
+    filename = "modelo_telemetria_15_features_snmp.csv" if format == "snmp15" else "modelo_telemetria_6_colunas.csv"
+    return PlainTextResponse(
+        template_csv(format),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

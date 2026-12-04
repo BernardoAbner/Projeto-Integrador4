@@ -17,7 +17,7 @@ Este documento foi criado para facilitar o acompanhamento e a auditoria da evolu
 | [`C3-B5`](#c3-b5) | Bloco 1 | Bernardo | Painel BI (Visão Geral + Individual por Hostname/IP) + Notificações + Frontend 4 Abas (WiseNet AI) | [`2026-12-02-C3-ETAPA-5.md`](prompts/2026-12-02-C3-ETAPA-5.md) | Concluída |
 | [`C3-B6`](#c3-b6) | Bloco 1 | Bernardo | Configuração de Deploy em Nuvem + Documentação de Impacto/Governança + README C3 | [`2026-12-02-C3-ETAPA-6.md`](prompts/2026-12-02-C3-ETAPA-6.md) | Concluída |
 | [`C3-S1`](#c3-s1) | Bloco 2 | Samuel | Regras Preventivas de Mau Contato (Flapping + Portas Críticas) + GitHub Actions CI + `smoke.mjs` | [`2026-12-04-C3-S1.md`](prompts/2026-12-04-C3-S1.md) | Concluída |
-| [`C3-S2`](#c3-s2) | Bloco 2 | Samuel | Usabilidade Operacional (Copiar/Exportar/Histórico) + Upload CSV/JSON/Log + Eval C3 Ampliado | `docs/prompts/` (a registrar) | Aguardando Bloco 1 |
+| [`C3-S2`](#c3-s2) | Bloco 2 | Samuel | Usabilidade Operacional (Copiar/Exportar/Histórico) + Upload CSV/JSON/Log + Eval C3 Ampliado | [`2026-12-04-C3-S2.md`](prompts/2026-12-04-C3-S2.md) | Concluída |
 | [`C3-S3`](#c3-s3) | Bloco 1 (Antecipado) | Bernardo | LLM Mutável na Interface (BYOK com allowlist anti-SSRF) + Painel Gráfico de Uso de Tokens | [`2026-12-02-C3-ETAPA-5.md`](prompts/2026-12-02-C3-ETAPA-5.md) | Concluída |
 | [`C3-S4`](#c3-s4) | Bloco 2 | Samuel | Conector Zabbix Real (API JSON-RPC + Webhook `POST /api/webhooks/zabbix`) | `docs/prompts/` (a registrar) | Aguardando Bloco 1 |
 | [`C3-S5`](#c3-s5) | Bloco 2 | Samuel | Gravação e Publicação do Vídeo Final C3 no YouTube (MVP na URL pública) | — | Aguardando Deploy |

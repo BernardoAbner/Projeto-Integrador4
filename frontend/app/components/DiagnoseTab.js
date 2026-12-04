@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
 import CodeTerminal from "./CodeTerminal";
 import RulesPanel, { PreventiveAlerts } from "./RulesPanel";
+import DiagnosisActions, { HistoryPanel } from "./DiagnosisActions";
 import { Icon } from "./Icons";
 import { triggerDesktopNotification } from "./NotificationsModal";
 import { extractLlmErrorDetail, getLlmHeaders } from "../lib/llmHeaders";
+import { saveToHistory } from "../lib/report";
 
-const ERRORS = {
+export const ERRORS = {
   llm_rate_limited:
     "O limite de requisições do provedor de IA foi atingido. Aguarde um momento ou troque o provedor/chave configurada e tente novamente.",
   llm_unavailable:
@@ -18,7 +20,7 @@ const ERRORS = {
   validation_error: "Não foi possível validar o cenário escolhido. Recarregue a página.",
 };
 
-const SERIES = {
+export const SERIES = {
   in_mbps: ["Tráfego de entrada", "Mbps"],
   out_mbps: ["Tráfego de saída", "Mbps"],
   in_errors: ["Erros / Descartes entrada", "eventos"],
@@ -38,9 +40,9 @@ const DEFAULT_SERIES = {
   pi3_normal: "in_mbps",
 };
 
-const fmt = (value) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
+export const fmt = (value) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
 
-function Chart({ result, series }) {
+export function Chart({ result, series }) {
   const metrics = result.metrics;
   const values = metrics.map((m) => (series === "oper_status" ? Number(m.oper_status === "up") : m[series]));
   const max = Math.max(...values, 1);
@@ -121,13 +123,15 @@ function Chart({ result, series }) {
   );
 }
 
-function DiagnosisResult({ result }) {
+export function DiagnosisResult({ result, title = "Diagnóstico WiseNet AI", origin = "" }) {
   const { diagnosis, cisco_commands = [], ml_details = {}, transparency } = result;
   if (!diagnosis) {
     return (
       <>
         <div className="notice">Nenhuma anomalia detectada na janela analisada. A consulta ao agente de IA foi dispensada.</div>
+        <PreventiveAlerts alerts={ml_details?.rule_alerts} />
         <TransparencyCard transparency={transparency} />
+        <DiagnosisActions result={result} title={title} origin={origin} />
       </>
     );
   }
@@ -212,6 +216,7 @@ function DiagnosisResult({ result }) {
       )}
 
       <TransparencyCard transparency={transparency} />
+      <DiagnosisActions result={result} title={title} origin={origin} />
     </>
   );
 }
@@ -269,6 +274,8 @@ export default function DiagnoseTab({ desktopEnabled }) {
         throw new Error(detail ? `${detail}` : baseMsg);
       }
       setResult(data);
+      const scenarioName = scenarios.find((item) => item.id === selected)?.name || selected;
+      saveToHistory(data, { title: `Diagnóstico: ${scenarioName}`, origin: `Cenário ${selected}` });
       if (desktopEnabled && data.anomaly?.detected) {
         triggerDesktopNotification(
           `Anomalia detectada (${selected})`,
@@ -366,7 +373,7 @@ export default function DiagnoseTab({ desktopEnabled }) {
           </p>
         </div>
         <RulesPanel />
-        {/* Ponto de extensão Bloco 2 (#6): Upload CSV/JSON, Copiar/Exportar Chamado e Histórico */}
+        <HistoryPanel />
       </aside>
 
       <div className="analysis">
@@ -459,7 +466,11 @@ export default function DiagnoseTab({ desktopEnabled }) {
             </div>
           )}
           {result ? (
-            <DiagnosisResult result={result} />
+            <DiagnosisResult
+              result={result}
+              title={`Diagnóstico: ${scenario?.name || selected}`}
+              origin={`Cenário ${selected}`}
+            />
           ) : (
             !loading &&
             !error && (

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import DiagnoseTab from "./components/DiagnoseTab";
+import UploadTab from "./components/UploadTab";
 import ChatTab from "./components/ChatTab";
 import TriggersTab from "./components/TriggersTab";
 import BiTab from "./components/BiTab";
@@ -12,6 +13,7 @@ import { readLlmConfig } from "./lib/llmHeaders";
 
 const TABS = [
   { id: "diagnose", label: "Diagnóstico Cisco & PI III", desc: "Análise de cenários + ML PI III" },
+  { id: "upload", label: "Analisar Meus Dados", desc: "CSV/JSON próprio e log de CLI" },
   { id: "chat", label: "Chat Operacional", desc: "Consulta por switch/IP e janela" },
   { id: "triggers", label: "Triggers Cisco (Zabbix)", desc: "Catálogo, IA e tradutor LLD" },
   { id: "bi", label: "Painel BI", desc: "Visão executiva e cross-filter" },
@@ -234,6 +236,7 @@ export default function Home() {
         <main id="main" className="app-content">
           <div role="tabpanel">
             {activeTab === "diagnose" && <DiagnoseTab desktopEnabled={desktopEnabled} />}
+            {activeTab === "upload" && <UploadTab />}
             {activeTab === "chat" && <ChatTab initialQuery={chatSeed} desktopEnabled={desktopEnabled} />}
             {activeTab === "triggers" && <TriggersTab />}
             {activeTab === "bi" && <BiTab onInvestigateInChat={investigateInChat} />}

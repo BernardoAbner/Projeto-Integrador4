@@ -8,6 +8,7 @@ import TriggersTab from "./components/TriggersTab";
 import BiTab from "./components/BiTab";
 import LlmSettingsTab from "./components/LlmSettingsTab";
 import NotificationsModal from "./components/NotificationsModal";
+import { DataSourceSwitch } from "./components/ZabbixPanel";
 import { BrandMark, Icon } from "./components/Icons";
 import { readLlmConfig } from "./lib/llmHeaders";
 
@@ -140,6 +141,10 @@ export default function Home() {
               </button>
             ))}
           </nav>
+        </div>
+
+        <div className="sidebar-group">
+          <DataSourceSwitch />
         </div>
 
         <div className="sidebar-group sidebar-tools">

@@ -45,6 +45,7 @@ from app.diagnose import (
     suggest_cisco_commands,
 )
 from app.notifications import send_notification
+from app.rules import PreventiveRulesUpdate, get_rules_settings, update_rules_settings
 from app.pipeline import run_pipeline
 from app.telemetry import get_telemetry_provider
 from app.triggers import (
@@ -238,6 +239,33 @@ def diagnose_cisco(payload: DiagnoseRequest, request: Request):
         ml_details=ml_details,
         transparency=transparency,
     )
+
+
+RULES_DESCRIPTION = {
+    "enabled": "Liga/desliga as regras preventivas de mau contato.",
+    "flapping_threshold": "Quedas de link (up→down) na janela para alertar uma porta comum.",
+    "window_minutes": "Tamanho da janela deslizante em minutos (ex.: 10 min ou 1440 = 24h).",
+    "critical_min_flaps": "Quedas mínimas para alerta de prioridade máxima em porta crítica.",
+}
+
+
+@app.get("/api/rules")
+def api_get_rules():
+    """Configuração atual das regras preventivas de mau contato (#4)."""
+    return {"settings": get_rules_settings().model_dump(), "description": RULES_DESCRIPTION}
+
+
+@app.put("/api/rules")
+def api_put_rules(payload: PreventiveRulesUpdate):
+    """Atualiza limiar e janela das regras preventivas (vale para diagnóstico, Chat e BI)."""
+    try:
+        settings = update_rules_settings(payload)
+    except ValueError as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_rules", "fields": {"critical_min_flaps": str(exc)}},
+        )
+    return {"settings": settings.model_dump(), "description": RULES_DESCRIPTION}
 
 
 @app.get("/api/triggers")

@@ -2437,3 +2437,53 @@ pre {
     gap: 4px;
   }
 }
+
+/* ===== C3-S1 · Regras preventivas de mau contato ===== */
+.rules-panel {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  padding: 10px 12px;
+}
+.rules-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rules-panel form {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.rules-panel label {
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.rules-panel input[type="number"],
+.rules-panel select {
+  width: 100%;
+}
+.rules-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.preventive-alerts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.preventive-alert {
+  border: 1px solid;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.preventive-alert p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}

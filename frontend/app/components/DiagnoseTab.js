@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import TransparencyCard from "./TransparencyCard";
 import CodeTerminal from "./CodeTerminal";
+import RulesPanel, { PreventiveAlerts } from "./RulesPanel";
 import { Icon } from "./Icons";
 import { triggerDesktopNotification } from "./NotificationsModal";
 import { extractLlmErrorDetail, getLlmHeaders } from "../lib/llmHeaders";
@@ -152,6 +153,8 @@ function DiagnosisResult({ result }) {
         <h3>{diagnosis.summary}</h3>
         <p className="muted">Diagnóstico consultivo para infraestrutura Cisco IOS. Valide os indicadores antes de intervir.</p>
       </div>
+
+      <PreventiveAlerts alerts={ml_details?.rule_alerts} />
 
       <div className="diagnosis-grid">
         <section>
@@ -362,6 +365,7 @@ export default function DiagnoseTab({ desktopEnabled }) {
             comandos passam por allowlist somente leitura.
           </p>
         </div>
+        <RulesPanel />
         {/* Ponto de extensão Bloco 2 (#6): Upload CSV/JSON, Copiar/Exportar Chamado e Histórico */}
       </aside>
 

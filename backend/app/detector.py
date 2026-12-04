@@ -54,6 +54,8 @@ class RuleConfig:
     flapping_threshold: int = 3
     flapping_window_samples: int = 60
     critical_port: bool = False
+    enabled: bool = True
+    critical_min_flaps: int = 1
 
 
 @dataclass(frozen=True)
@@ -84,10 +86,13 @@ def clear_custom_rules() -> None:
 def evaluate_custom_rules(
     metrics: list[Metric], rules_config: RuleConfig | None = None
 ) -> list[RuleAlert]:
-    """Executa todas as regras preventivas registradas sobre a janela de métricas."""
-    config = rules_config or RuleConfig()
+    """Executa as regras preventivas nativas (#4) e as registradas dinamicamente."""
+    # Import tardio evita import circular (app.rules depende de RuleAlert/RuleConfig).
+    from app.rules import BUILTIN_RULES, rule_config_for
+
+    config = rules_config or rule_config_for()
     alerts: list[RuleAlert] = []
-    for evaluator in _CUSTOM_RULES:
+    for evaluator in [*BUILTIN_RULES, *_CUSTOM_RULES]:
         alerts.extend(evaluator(metrics, config))
     return alerts
 

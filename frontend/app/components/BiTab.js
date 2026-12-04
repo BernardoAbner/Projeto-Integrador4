@@ -707,6 +707,14 @@ export default function BiTab({ onInvestigateInChat }) {
                                 {p.alias}
                               </small>
                               {p.critical && <span className="pill anomaly">CRÍTICA</span>}
+                              {p.preventive_rule && (
+                                <span
+                                  className={`pill sev-${p.preventive_rule.severity === "critical" ? "critical" : "warning"}`}
+                                  title={`Regra ${p.preventive_rule.rule_id}: ${p.preventive_rule.flaps_in_window} quedas na janela de ${p.preventive_rule.window_minutes} min`}
+                                >
+                                  PREVENTIVO · MAU CONTATO
+                                </span>
+                              )}
                             </span>
                             <span className="rank-badges">
                               <span className="chip mono">{p.oper_status.toUpperCase()}</span>

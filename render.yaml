@@ -16,6 +16,14 @@ services:
         value: openai/gpt-oss-120b
       - key: LLM_MODEL_CACHE_TTL_SECONDS
         value: "600"
+      - key: TELEMETRY_SOURCE
+        value: sandbox
+      - key: ZABBIX_URL
+        sync: false
+      - key: ZABBIX_API_TOKEN
+        sync: false
+      - key: ZABBIX_WEBHOOK_SECRET
+        sync: false
 
   - type: web
     name: wisenet-ai-frontend

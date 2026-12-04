@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 
 from app.fleet import generate_cisco_fleet
 from app.models import Metric
+from app.rules import classify_flaps, densest_window, rule_config_for
 
 
 def _safe_deltas(values: list[int | None]) -> tuple[int, int]:
@@ -33,11 +34,12 @@ def consolidate_port_window(port: dict, *, window_hours: int = 24) -> dict:
         bcast_vals = [p["broadcast_pps"] for p in series if p["broadcast_pps"] is not None]
         err_delta, err_resets = _safe_deltas([p["in_errors"] for p in series])
         disc_delta, disc_resets = _safe_deltas([p["out_discards"] for p in series])
-        flaps = sum(
-            1 for i in range(1, len(series))
+        flap_minutes = [
+            i * 5 for i in range(1, len(series))
             if series[i]["oper_status"] != series[i - 1]["oper_status"]
             and series[i]["oper_status"] == "down"
-        )
+        ]
+        flaps = len(flap_minutes)
         null_count = sum(1 for p in series if p["in_mbps"] is None)
         last_status = series[-1]["oper_status"] if series else "unknown"
         data_source = "history"
@@ -49,7 +51,11 @@ def consolidate_port_window(port: dict, *, window_hours: int = 24) -> dict:
         bcast_vals = [p["broadcast_pps_max"] for p in series if p["broadcast_pps_max"] is not None]
         err_delta, err_resets = _safe_deltas([p["in_errors"] for p in series])
         disc_delta, disc_resets = _safe_deltas([p["out_discards"] for p in series])
-        flaps = sum(int(p.get("flaps", 0)) for p in series)
+        # Cada hora agregada pode conter N quedas; todas recebem o minuto inicial da hora.
+        flap_minutes = [
+            idx * 60 for idx, p in enumerate(series) for _ in range(int(p.get("flaps", 0) or 0))
+        ]
+        flaps = len(flap_minutes)
         null_count = sum(1 for p in series if p["in_mbps_avg"] is None)
         last_status = next(
             (p["oper_status"] for p in reversed(series) if p["oper_status"] != "unknown"),
@@ -62,9 +68,24 @@ def consolidate_port_window(port: dict, *, window_hours: int = 24) -> dict:
     max_out = round(max(out_vals), 2) if out_vals else 0.0
     max_bcast = int(max(bcast_vals)) if bcast_vals else 0
 
+    # Regra preventiva configurável (#4): mesma lógica do detector, em minutos.
+    rule_cfg = rule_config_for(sample_interval_minutes=1, critical_port=port["critical"])
+    flap_window = densest_window(flap_minutes, rule_cfg.flapping_window_samples)
+    flap_decision = classify_flaps(flap_window.count, critical_port=port["critical"], config=rule_cfg)
+    preventive_rule = None
+    if flap_decision is not None:
+        rule_id, rule_severity = flap_decision
+        preventive_rule = {
+            "rule_id": rule_id,
+            "severity": rule_severity,
+            "flaps_in_window": flap_window.count,
+            "window_minutes": rule_cfg.flapping_window_samples,
+            "errors_delta": err_delta,
+        }
+
     issues: list[str] = []
-    if flaps >= 3 or (port["critical"] and flaps >= 1):
-        issues.append(f"flapping_preventivo ({flaps} quedas — possível mau contato)")
+    if preventive_rule:
+        issues.append(f"flapping_preventivo ({flap_window.count} quedas na janela — possível mau contato)")
     if err_delta >= 150:
         issues.append(f"erros_entrada_elevados (+{err_delta} erros)")
     if max_in >= 880 or disc_delta >= 100:
@@ -74,7 +95,7 @@ def consolidate_port_window(port: dict, *, window_hours: int = 24) -> dict:
 
     severity = "ok"
     if issues:
-        severity = "critical" if (port["critical"] or max_bcast >= 10000 or flaps >= 3) else "warning"
+        severity = "critical" if (port["critical"] or max_bcast >= 10000 or preventive_rule) else "warning"
 
     return {
         "port": port["name"],
@@ -97,6 +118,7 @@ def consolidate_port_window(port: dict, *, window_hours: int = 24) -> dict:
             "counter_resets": err_resets + disc_resets,
         },
         "issues": issues,
+        "preventive_rule": preventive_rule,
     }
 
 
@@ -205,6 +227,19 @@ class TelemetryProvider(ABC):
     @abstractmethod
     def get_port_series(self, target: str, port_name: str, *, window_hours: int = 3) -> list[Metric]:
         ...
+
+    def get_triggers(self, target: str | None = None, *, only_problems: bool = True) -> list[dict]:
+        """Triggers em problema (padrão: as ativas do switch bruto). O Zabbix sobrescreve com trigger.get."""
+        switches = [self.find_switch(target)] if target else [self.find_switch(s["hostname"]) for s in self.list_switches()]
+        return [
+            {**trig, "in_problem": True, "hosts": [sw["hostname"]]}
+            for sw in switches if sw
+            for trig in sw.get("active_triggers", [])
+        ]
+
+    def get_events(self, target: str, *, window_hours: int = 24) -> list[dict]:
+        """Eventos recentes do switch (o sandbox não guarda linha do tempo de eventos)."""
+        return []
 
 
 class SandboxTelemetryProvider(TelemetryProvider):

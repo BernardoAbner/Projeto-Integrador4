@@ -2437,3 +2437,264 @@ pre {
     gap: 4px;
   }
 }
+
+/* ===== C3-S1 · Regras preventivas de mau contato ===== */
+.rules-panel {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  padding: 10px 12px;
+}
+.rules-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rules-panel form {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.rules-panel label {
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+.rules-panel input[type="number"],
+.rules-panel select {
+  width: 100%;
+}
+.rules-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.preventive-alerts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.preventive-alert {
+  border: 1px solid;
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.preventive-alert p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+/* ===== C3-S2 · Ações do laudo, histórico local e upload de dados ===== */
+.diagnosis-actions {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.diagnosis-actions .action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.diagnosis-actions .small-btn,
+.history-panel .small-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.action-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.print-report {
+  display: none;
+}
+.history-panel {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  padding: 10px 12px;
+}
+.history-panel summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.history-list {
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.history-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.history-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.history-text strong {
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-text small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.history-detail {
+  padding: 8px 4px 4px;
+  font-size: 12.5px;
+}
+.history-detail .action-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.upload-form {
+  display: grid;
+  gap: 8px;
+}
+.upload-form textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  resize: vertical;
+}
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.upload-grid input,
+.upload-grid select {
+  width: 100%;
+}
+.file-chip,
+.template-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.template-links a {
+  color: var(--accent);
+}
+.upload-notes {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+/* Impressão limpa do relatório (window.print → Salvar como PDF) */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-report,
+  .print-report * {
+    visibility: visible !important;
+  }
+  .print-report {
+    display: block !important;
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    background: #fff;
+    color: #000;
+  }
+  .print-report pre {
+    white-space: pre-wrap;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+}
+
+/* ===== C3-S4 · Fonte de telemetria (Sandbox / Zabbix Real) e incidentes ===== */
+.source-switch {
+  display: grid;
+  gap: 6px;
+}
+.source-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.source-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+.source-option.active {
+  border-color: var(--blue-border);
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-weight: 600;
+}
+.source-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.source-message {
+  font-size: 11px;
+}
+.incident-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.incident-row {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-alt);
+}
+.incident-row .small-btn {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.incident-title {
+  font-size: 13px;
+}
+.incident-summary {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}

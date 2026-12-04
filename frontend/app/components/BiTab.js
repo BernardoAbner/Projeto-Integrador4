@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icons";
+import { IncidentsCard } from "./ZabbixPanel";
 
 const fmt = (v) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(v);
 
@@ -285,7 +286,15 @@ export default function BiTab({ onInvestigateInChat }) {
   const [bi, setBi] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sourceVersion, setSourceVersion] = useState(0);
   const searchWrapRef = useRef(null);
+
+  useEffect(() => {
+    // Recarrega o painel quando a fonte muda (Sandbox ↔ Zabbix Real).
+    const onSource = () => setSourceVersion((v) => v + 1);
+    window.addEventListener("wisenet-source-updated", onSource);
+    return () => window.removeEventListener("wisenet-source-updated", onSource);
+  }, []);
 
   useEffect(() => {
     fetch("/api/fleet/switches")
@@ -294,7 +303,7 @@ export default function BiTab({ onInvestigateInChat }) {
         if (data?.switches) setSwitchesCatalog(data.switches);
       })
       .catch(() => {});
-  }, []);
+  }, [sourceVersion]);
 
   useEffect(() => {
     function handleOutside(e) {
@@ -313,7 +322,12 @@ export default function BiTab({ onInvestigateInChat }) {
       const qs = new URLSearchParams({ target: nextTarget, window_hours: String(nextWindow) });
       const res = await fetch(`/api/bi?${qs.toString()}`, { cache: "no-store" });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.fields?.target || "Não foi possível carregar o Painel BI.");
+      if (!res.ok) {
+        throw new Error(
+          data.fields?.target ||
+            (data.fields?.zabbix ? `Zabbix indisponível: ${data.fields.zabbix}` : "Não foi possível carregar o Painel BI."),
+        );
+      }
       setBi(data);
     } catch (err) {
       setError(err.message);
@@ -324,7 +338,7 @@ export default function BiTab({ onInvestigateInChat }) {
 
   useEffect(() => {
     loadBi(target, windowHours);
-  }, [target, windowHours]);
+  }, [target, windowHours, sourceVersion]);
 
   function applySearch(e) {
     e.preventDefault();
@@ -411,6 +425,7 @@ export default function BiTab({ onInvestigateInChat }) {
 
   return (
     <div className="stack-layout">
+      <IncidentsCard onInvestigateInChat={onInvestigateInChat} />
       <section className="result-panel bi-toolbar">
         <div className="panel-heading spread">
           <div style={{ display: "flex", gap: 11, alignItems: "center" }}>
@@ -707,6 +722,14 @@ export default function BiTab({ onInvestigateInChat }) {
                                 {p.alias}
                               </small>
                               {p.critical && <span className="pill anomaly">CRÍTICA</span>}
+                              {p.preventive_rule && (
+                                <span
+                                  className={`pill sev-${p.preventive_rule.severity === "critical" ? "critical" : "warning"}`}
+                                  title={`Regra ${p.preventive_rule.rule_id}: ${p.preventive_rule.flaps_in_window} quedas na janela de ${p.preventive_rule.window_minutes} min`}
+                                >
+                                  PREVENTIVO · MAU CONTATO
+                                </span>
+                              )}
                             </span>
                             <span className="rank-badges">
                               <span className="chip mono">{p.oper_status.toUpperCase()}</span>

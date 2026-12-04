@@ -60,7 +60,7 @@ O **WiseNet AI** foi projetado para equipes de operação de redes (NOC), admini
 ### 2.3 Ética, Mitigação de Viés e Limites Operacionais
 - **Postura Consultiva e Recusa Honesta:** o agente apresenta hipóteses priorizadas — nunca certeza absoluta de causa raiz. Quando a base documental não oferece respaldo, o modelo é instruído e validado a retornar `refused: true` sem fabricar recomendações.
 - **Alertas sobre Ambiguidade de Métricas:** o sistema explicita que `in_errors` é um contador genérico (não comprova isoladamente erro físico de CRC) e que `broadcast_pps` elevado não comprova isoladamente loop de Camada 2 sem verificação complementar no switch.
-- **Transparência sobre Simulação vs. Produção:** o parque de 12 switches do MVP C3 utiliza um provedor reprodutível de telemetria (`SandboxTelemetryProvider`) com injeção controlada de dados sujos, abstraído pela interface `TelemetryProvider` para acoplamento direto ao Zabbix JSON-RPC real (previsto na entrega `[C3-S4]`).
+- **Transparência sobre Simulação vs. Produção:** o parque de 12 switches do MVP C3 utiliza um provedor reprodutível de telemetria (`SandboxTelemetryProvider`) com injeção controlada de dados sujos, abstraído pela interface `TelemetryProvider`. O conector `ZabbixTelemetryProvider` (`[C3-S4]`) liga a mesma análise a um Zabbix real via API JSON-RPC; o deploy público permanece em Modo Sandbox por padrão e a fonte ativa é sempre exibida na interface.
 
 ### 2.4 Sustentabilidade de Custos e Governança de Tokens
 - **Arquitetura Econômica (1 LLM + Workers Determinísticos em Python):** em vez de múltiplos agentes conversando entre si ou de enviar janelas brutas de 48h ao LLM, o Python executa a coleta, o saneamento e o cálculo de estatísticas, reduzindo drasticamente o volume de tokens por consulta.
@@ -77,4 +77,18 @@ O **WiseNet AI** foi projetado para equipes de operação de redes (NOC), admini
 | Suíte Backend (ML PI III, RAG, Cisco CLI, Triggers/LLD, Chat Tool Calling, BI, Notificações, BYOK/Tokens) | `pytest -q` (em `backend/`) | **95 passed** (100% offline, sem dependência de chave externa) |
 | Build de Produção Frontend (Next.js 16 + Turbopack) | `npm run build` (em `frontend/`) | **Passou sem erros** (estático + rotas de proxy `/api/*`) |
 | Rastreabilidade de Prompts (Seção 11 do Edital) | `docs/prompts/` | Todos os prompts do C2 e das Etapas 1 a 6 do C3 registrados |
-| Eval C3 Ampliado (chamadas reais ao LLM) | `evals/run.py` | Previsto para consolidação final na etapa `[C3-S2]` (Bloco 2) |
+| Eval C3 Ampliado (chamadas reais ao LLM) | `uv run python ../evals/run.py` (em `backend/`) | 25 casos; métricas finais em [`evals/resultados-c3.md`](../evals/resultados-c3.md) (resultado C2 preservado em `evals/resultados.md`) |
+
+### 3.1 Evidências do Bloco 2 (Samuel)
+
+| Verificação | Comando / Arquivo | O que comprova |
+|---|---|---|
+| Regras preventivas de mau contato `[C3-S1]` | `backend/tests/test_rules.py` (13 casos de teste) | 3 quedas sem CRC alertam; 1 queda em porta crítica gera prioridade máxima; 1 queda isolada em porta comum não gera falso positivo; janela e limiar configuráveis via `GET/PUT /api/rules` |
+| Integração contínua `[C3-S1]` | `.github/workflows/ci.yml` | `uv sync` + `pytest` e `npm ci` + `npm run build` a cada push/PR (aba *Actions* do GitHub) |
+| Upload de dados próprios `[C3-S2]` | `backend/tests/test_upload.py` (20 casos de teste) | CSV/JSON de 6 e 15 colunas, CSV malformado → `422`, dados sujos sem alarme falso e IP/MAC/hostname de log colado nunca enviados à LLM |
+| Conector Zabbix Real `[C3-S4]` | `backend/tests/test_zabbix.py` (Zabbix simulado com `httpx.MockTransport`) | `history.get` (≤ 3h), `trend.get` (> 3h), `problem.get`, `trigger.get` e `event.get` mapeados para os mesmos workers do sandbox; timeout/erro do Zabbix → `502` sem vazar o token; webhook `200`, `401` (segredo) e `422` (payload inválido) |
+| Eval C3 `[C3-S2]` | `evals/casos.json` + `evals/run.py` | Casos novos: 3 amostras reais do PI III, 2 cenários normais, dados sujos, mau contato preventivo, tradução de trigger, Chat com Tool Calling e 2 novas variações de prompt injection |
+
+#### Leitura dos resultados do Eval C3
+
+Os números consolidados (acerto do diagnóstico, citação válida, robustez, tokens e erros) são gerados pelo `evals/run.py` com chamadas reais ao provedor de IA e ficam registrados em `evals/resultados-c3.md`, que é a fonte oficial desta seção. Resultados baixos e falhas são preservados no relatório, sem edição manual.

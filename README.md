@@ -36,7 +36,7 @@ Plataforma corporativa de observabilidade e diagnóstico assistido por IA para r
 
 ## Como Utilizar o WiseNet AI (Guia por Módulo)
 
-A interface possui navegação fixa à esquerda com **5 módulos principais**, além de alternância **Modo Escuro / Modo Claro** e **Central de Notificações** no topo e no rodapé do menu:
+A interface possui navegação fixa à esquerda com **6 módulos principais**, seletor de **Fonte de Telemetria (Sandbox ↔ Zabbix Real)**, além de alternância **Modo Escuro / Modo Claro** e **Central de Notificações** no topo e no rodapé do menu:
 
 ### 1. Diagnóstico Cisco & PI III
 - Escolha no painel esquerdo um **cenário clássico Cisco IOS** (queda intermitente, erros CRC, saturação de banda, tempestade de broadcast) ou uma **amostra real SNMP industrial do PI III** (15 features RMON/IF-MIB classificadas pelo `RandomForestClassifier` com 99,99% de acurácia).
@@ -44,7 +44,15 @@ A interface possui navegação fixa à esquerda com **5 módulos principais**, a
   - Gráfico temporal de 60 amostras com marcação automática dos pontos anômalos e seletor de métrica;
   - Causa provável, plano de ação e **fontes técnicas validadas no RAG local**;
   - Comandos **Cisco IOS CLI somente leitura (`show ...`)** com botão **Copiar** em 1 clique;
-  - Cartão expansível de **Auditoria de IA & Conformidade LGPD** (provedor, modelo, tokens, latência, IPs/MACs anonimizados e escores RAG).
+  - Cartão expansível de **Auditoria de IA & Conformidade LGPD** (provedor, modelo, tokens, latência, IPs/MACs anonimizados e escores RAG);
+  - **Alertas preventivos de mau contato** (quedas repetidas de link mesmo sem erros CRC; prioridade máxima em porta crítica);
+  - Botões **Copiar comandos/script**, **Copiar chamado (Markdown)**, **Baixar .md** e **Imprimir / PDF** para abrir chamado no GLPI/Jira/ServiceDesk.
+- No painel esquerdo, **Regras preventivas de mau contato** permite ajustar limiar de quedas e janela (10 min a 48h) — vale para Diagnóstico, Chat e BI (`GET/PUT /api/rules`) — e o **Histórico local** guarda os últimos 10 laudos só no seu navegador.
+
+### 1.1 Analisar Meus Dados (Upload CSV/JSON + Log de CLI)
+- Baixe um dos modelos (**6 colunas** simplificado ou **15 features SNMP**, que ativa o Random Forest do PI III), preencha com a sua telemetria e envie em **CSV ou JSON** (até 2 MB / 2.000 amostras).
+- Opcionalmente cole a saída de **`show interfaces`** (Cisco IOS) ou **`Get-NetAdapterStatistics`** (Windows): o texto vira contadores estruturados e **nunca é enviado bruto à IA**.
+- Dados sujos (`null`, vazio, vírgula decimal, reset de contador) são tratados automaticamente e listados no resultado. Marque **Porta crítica** para priorizar alertas de mau contato.
 
 ### 2. Chat Operacional (Tool Calling + Parque de 12 Switches)
 - Na barra superior do chat, escolha a **janela padrão** (`3h` detalhado, `24h` ou `48h` agregado) e clique em **`Switches (12)`** para ver o inventário com status de saúde e IPs.
@@ -61,6 +69,7 @@ Dividido em **3 sub-abas independentes**:
 - Use a barra de busca para alternar entre **Todos os switches (Visão Geral)** e um **switch específico por hostname ou IP (Visão Individual por porta)**.
 - **Interatividade estilo Power BI / Grafana:** clique em qualquer fatia do gráfico **Donut** (Saudáveis / Atenção / Críticos) ou em qualquer um dos **4 cards de anomalias** (Erros CRC, Descartes de Saída, Flapping, Broadcast) para filtrar dinamicamente todo o painel.
 - Clique em qualquer barra do **Ranking de Saúde** para abrir o BI individual daquele switch ou clique em **`Chat IA`** para investigá-lo direto no Chat Operacional.
+- Portas com a regra preventiva ativa recebem o selo **PREVENTIVO · MAU CONTATO**; quando o Zabbix envia alertas pelo webhook, o card **Incidentes recentes do Zabbix** aparece no topo do painel.
 
 ### 5. IA & Tokens (API Key) + Notificações
 - Gerencie provedor, modelo dinâmico da API e chave de sessão, acompanhando o consumo real de tokens por chamada e por módulo.
@@ -159,24 +168,59 @@ bash scripts/dev.sh
 ## Testes Automatizados e Build
 
 ```powershell
-# Backend (95 testes offline — não exigem chave de API nem internet)
+# Backend (testes offline — não exigem chave de API, Zabbix nem internet)
 cd backend
-.\.venv\Scripts\python.exe -m pytest -q
+uv run pytest -q
 
 # Frontend (build de produção)
 cd ..\frontend
 npm run build
+
+# Smoke test de interface (Playwright), com o front rodando em :3000
+npm run test:smoke
 ```
 
-Para executar a avaliação real com chamadas ao LLM (`evals/run.py`):
+A cada `push` ou Pull Request, o **GitHub Actions** (`.github/workflows/ci.yml`) roda o `pytest` do backend e o `npm run build` do frontend. O resultado aparece na aba **Actions** do repositório.
+
+Para executar a avaliação real com chamadas ao LLM (Eval C3, 25 casos):
 
 ```sh
-PYTHONPATH=backend python evals/run.py
+cd backend
+uv run python ../evals/run.py --pause 20
+# Relatório em evals/resultados-c3.md (o resultados.md da C2 é preservado)
 ```
 
 ---
 
-## Limites Conhecidos e Evolução (Bloco 2)
+## Conectar a um Zabbix Real (Opcional)
+
+O deploy público usa o **Modo Sandbox** (parque simulado de 12 switches). Para usar um Zabbix 6.0+/7.x com o template oficial *Cisco IOS by SNMP*:
+
+1. No Zabbix, crie um **API token** (*Users → API tokens*) para um usuário com leitura nos hosts dos switches.
+2. No backend, defina `ZABBIX_URL` (ex.: `https://zabbix.empresa.local/zabbix`), `ZABBIX_API_TOKEN` e, recomendado, `ZABBIX_WEBHOOK_SECRET` (veja `.env.example`).
+3. Na interface, em **Fonte de Telemetria**, clique em **Zabbix Real** (`PUT /api/telemetry/source`). BI, Chat e regras preventivas passam a usar `history.get` (janelas ≤ 3h) e `trend.get` (até 48h).
+4. Para receber alertas, crie uma *Media type* do tipo **Webhook** com os parâmetros `url` (`https://<backend>/api/webhooks/zabbix`), `token`, `host={HOST.HOST}`, `ip={HOST.IP}`, `trigger_id={TRIGGER.ID}`, `trigger_name={TRIGGER.NAME}`, `severity={TRIGGER.SEVERITY}`, `item_key={ITEM.KEY1}`, `event_id={EVENT.ID}`, `status={TRIGGER.STATUS}` e o script:
+
+```javascript
+var p = JSON.parse(value);
+var req = new HttpRequest();
+req.addHeader('Content-Type: application/json');
+req.addHeader('X-Webhook-Token: ' + p.token);
+var body = {host: p.host, ip: p.ip, trigger_id: p.trigger_id, trigger_name: p.trigger_name,
+            severity: p.severity, item_key: p.item_key, event_id: p.event_id, status: p.status};
+req.post(p.url, JSON.stringify(body));
+if (req.getStatus() !== 200) { throw 'WiseNet AI respondeu HTTP ' + req.getStatus(); }
+return 'OK';
+```
+
+Cada alerta é registrado em `GET /api/incidents` e processado em segundo plano (série da porta + detector híbrido + regras de mau contato + RAG Cisco + diagnóstico da IA).
+
+---
+
+## Limites Conhecidos
 
 - O diagnóstico é estritamente **consultivo** e somente leitura; nenhum comando é executado automaticamente em switches.
-- As métricas do parque de 12 switches vêm do `SandboxTelemetryProvider` determinístico; o conector **Zabbix JSON-RPC Real** (`#8`), **regras customizadas + CI** (`#4`) e **upload CSV/JSON/log + Eval C3 ampliado** (`#6`) compõem o Bloco 2 do roteiro ([`docs/ROTEIRO_C3.md`](docs/ROTEIRO_C3.md)).
+- Regras preventivas, fonte de telemetria e incidentes do webhook ficam **em memória** no backend (reiniciar o serviço volta ao padrão); persistência em banco está no backlog pós-C3 (`#11`).
+- Contadores de erro do Zabbix (itens *change per second*) são convertidos em contador acumulado por bloco de tempo: os totais são aproximados ao intervalo de coleta.
+- O histórico local de laudos fica apenas no navegador de quem gerou (até 10 itens) e pode ser apagado em **Limpar histórico**.
+- Etapas e prompts de cada entrega: [`docs/ROTEIRO_C3.md`](docs/ROTEIRO_C3.md) e [`docs/prompts/`](docs/prompts/).

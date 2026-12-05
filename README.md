@@ -7,7 +7,7 @@ Plataforma corporativa de observabilidade e diagnóstico assistido por IA para r
 ## Links da Entrega C3
 
 - **Aplicação Online (Deploy Gratuito — Render):** `https://wisenet-ai-frontend.onrender.com` *(atualizar caso o Render gere outro subdomínio)*
-- **Vídeo Demonstrativo C3 (YouTube):** *(a preencher após gravação na etapa `[C3-S5]`)*
+- **Vídeo Demonstrativo C3 (YouTube):** https://youtu.be/tO2ReOjf2dA
 - **Vídeo Demonstrativo C2 (Histórico):** https://youtu.be/MBd1TQfDwa4
 
 ---
